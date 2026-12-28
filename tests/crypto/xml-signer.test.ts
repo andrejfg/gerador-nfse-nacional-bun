@@ -42,6 +42,11 @@ describe('compressXml', () => {
 })
 
 describe('decompressXml', () => {
+  test('conteúdo corrompido rejeita sem deixar promise solta', async () => {
+    expect(await decompressXml('bGl4bw==').catch(() => 'rejeitou')).toBe('rejeitou')
+    await Bun.sleep(20) // uma rejeição sem dono falharia o teste aqui
+  })
+
   test('recupera o XML original com exatidão', async () => {
     const compressed = await compressXml(SAMPLE_XML)
     expect(await decompressXml(compressed)).toBe(SAMPLE_XML)

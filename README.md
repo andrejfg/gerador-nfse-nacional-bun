@@ -219,7 +219,8 @@ const dezembro = notas.filter(n =>
 ```
 
 Traz as notas emitidas **e recebidas** pelo CNPJ do certificado, inclusive as feitas no
-portal. Cada uma vem com `xml`, `nfse` (o XML lido) e `cancelada`.
+portal. Cada uma vem com `xml`, `nfse` (o XML lido) e `cancelada`. Se o ADN mandar um
+arquivo ilegível, o documento vem sem `xml`, só com `nsu` e `chaveAcesso`.
 
 - A API entrega os documentos em ordem de chegada (NSU), sem filtro de data. Guarde
   `ultimoNsu` e passe `listarNotas({ desdeNsu })` para buscar só as novidades.

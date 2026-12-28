@@ -3,8 +3,13 @@
  * Migrado de nfse-php/src/Signer/XmlSigner.php
  */
 
+import { promisify } from 'node:util'
+import { gunzip } from 'node:zlib'
 import { SignedXml } from 'xml-crypto'
 import type { CertificateInfo } from './certificate.js'
+
+// DecompressionStream deixaria uma promise rejeitada sem dono, o que encerra o processo no Node.
+const gunzipAsync = promisify(gunzip)
 
 export type SignatureAlgorithm = 'SHA1' | 'SHA256'
 
@@ -111,23 +116,5 @@ export async function compressXml(xml: string): Promise<string> {
  * Descomprime Base64+GZip recebido da SEFIN
  */
 export async function decompressXml(base64: string): Promise<string> {
-  const compressed = Buffer.from(base64, 'base64')
-  const ds = new DecompressionStream('gzip')
-  const writer = ds.writable.getWriter()
-  writer.write(compressed)
-  writer.close()
-
-  const chunks: Uint8Array[] = []
-  const reader = ds.readable.getReader()
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    chunks.push(value)
-  }
-
-  const total = chunks.reduce((acc, c) => acc + c.length, 0)
-  const out = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.length }
-  return new TextDecoder().decode(out)
+  return new TextDecoder().decode(await gunzipAsync(Buffer.from(base64, 'base64')))
 }

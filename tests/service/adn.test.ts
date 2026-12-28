@@ -91,6 +91,29 @@ describe('listarNotas', () => {
     expect(erro).toMatchObject({ statusCode: 400, message: 'Erro 400 no ADN: E2245: Sem procuração' })
   })
 
+  test('REJEICAO é erro mesmo com status 200 ou 404', async () => {
+    for (const status of [200, 404]) {
+      const service = servico(() => [status, { StatusProcessamento: 'REJEICAO', Erros: [{ Codigo: 'E2245', Descricao: 'Sem procuração' }] }])
+      expect(await service.listarNotas().catch(e => e)).toMatchObject({ name: 'NfseApiError', statusCode: status })
+    }
+  })
+
+  test('arquivo ilegível vem sem xml e não retém o lote', async () => {
+    const lote = [await nota(1, 1), { ...await nota(2, 2), ArquivoXml: 'bGl4bw==' }, { ...await evento(3, 1, 101101), ArquivoXml: null }, await nota(4, 4)]
+    const { notas, eventos, ultimoNsu } = await servico(url => url.includes('DFe/0') ? [200, { LoteDFe: lote }] : VAZIO).listarNotas()
+    expect(notas.map(n => [n.nsu, !!n.xml, !!n.nfse])).toEqual([[1, true, true], [2, false, false], [4, true, true]])
+    expect(eventos).toMatchObject([{ nsu: 3, chaveAcesso: chave(1), xml: undefined }])
+    expect(ultimoNsu).toBe(4)
+  })
+
+  test('aceita CNPJ e CPF com máscara', async () => {
+    const service = servico(() => VAZIO)
+    await service.distribuir(0, { cnpjConsulta: '12.345.678/0001-95' })
+    await service.distribuir(0, { cpfConsulta: '123.456.789-09' })
+    expect(urls[0]).toContain(`cnpjConsulta=${CNPJ}&`)
+    expect(urls[1]).toContain('cpfConsulta=12345678909&')
+  })
+
   test('404 em HTML (rota errada, serviço fora) não se passa por lista vazia', async () => {
     expect(servico(() => [404, '<html></html>']).listarNotas()).rejects.toMatchObject({ statusCode: 404 })
   })
@@ -104,6 +127,13 @@ describe('consultarEventos', () => {
     expect((await service.consultarEventos(chave(1), TipoEvento.Cancelamento)).map(e => e.nsu)).toEqual([3])
     expect(urls[0]).toBe(`https://adn.nfse.gov.br/contribuintes/NFSe/${chave(1)}/Eventos`)
   })
+})
+
+test('consultarEventos por tipo lança se houver evento ilegível; sem filtro, devolve', async () => {
+  const service = servico(() => [200, { LoteDFe: [ilegivel] }])
+  const ilegivel = { ...await evento(1, 1, 101101), ArquivoXml: 'bGl4bw==' }
+  expect(await service.consultarEventos(chave(1))).toHaveLength(1)
+  expect(await service.consultarEventos(chave(1), TipoEvento.Cancelamento).catch(e => e.message)).toContain('ilegível')
 })
 
 test('primeiroNsu devolve undefined quando não houve documento no dia', async () => {
@@ -132,6 +162,11 @@ describe('parâmetros municipais', () => {
       '2026-12-01/retencoes',
       '2026-12-01/retencoes/excecoes',
     ])
+  })
+
+  test('código de serviço incompleto lança antes de chamar a API', async () => {
+    expect(await servico(() => [200, {}]).consultarAliquota('3106200', '010201', '2026-12-01').catch(e => e.message)).toContain('9 dígitos')
+    expect(urls).toHaveLength(0)
   })
 
   test('município sem cadastro devolve null com a mensagem; chamada malformada lança', async () => {

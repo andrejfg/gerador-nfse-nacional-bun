@@ -27,13 +27,17 @@ export interface DocumentoDistribuido {
   tipoEvento?: TipoEvento | number
   /** Quando o documento entrou na distribuição (não é a data de emissão). */
   dataHoraGeracao: string
-  xml: string
+  /** Ausente se o ADN mandou um arquivo ilegível; em evento, `tipoEvento` também falta. */
+  xml?: string
 }
 
 export interface NotaListada extends DocumentoDistribuido {
   /** Nota lida por `parseNfseXml`. Ausente se o XML não puder ser lido. */
   nfse?: NfseSchema
-  /** Há cancelamento desta nota entre os documentos lidos nesta chamada. */
+  /**
+   * Há cancelamento desta nota entre os documentos lidos nesta chamada. Um evento sem `xml`
+   * não conta, porque o tipo é desconhecido.
+   */
   cancelada: boolean
 }
 

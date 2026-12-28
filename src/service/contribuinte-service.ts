@@ -117,10 +117,15 @@ export class ContribuinteService {
   /**
    * Lista os eventos de uma NFS-e, de qualquer tipo ou de um só. Um evento recém-registrado
    * pode demorar a aparecer; para conferir na hora, use `consultarEvento`.
+   *
+   * @throws {Error} Ao filtrar por tipo, se algum evento vier ilegível: ele poderia ser o procurado.
    */
   async consultarEventos(chaveAcesso: string, tipoEvento?: number): Promise<DocumentoDistribuido[]> {
     const documentos = await this.client.distribuirPorChave(chaveAcesso)
-    return documentos.filter(d => d.tipoDocumento === 'EVENTO' && (!tipoEvento || d.tipoEvento === tipoEvento))
+    const eventos = documentos.filter(d => d.tipoDocumento === 'EVENTO')
+    if (!tipoEvento) return eventos
+    if (eventos.some(e => !e.xml)) throw new Error('O ADN devolveu um evento ilegível, de tipo desconhecido. Consulte sem o filtro de tipo.')
+    return eventos.filter(e => e.tipoEvento === tipoEvento)
   }
 
   /** Consulta um evento específico por tipo e número sequencial. */
@@ -209,13 +214,15 @@ const CANCELAMENTOS = new Set<number>([
 ])
 
 /** Um XML ilegível não pode derrubar a listagem inteira. */
-function lerNota(xml: string): NfseSchema | undefined {
-  try { return parseNfseXml(xml) } catch { return undefined }
+function lerNota(xml: string | undefined): NfseSchema | undefined {
+  try { return xml ? parseNfseXml(xml) : undefined } catch { return undefined }
 }
 
 /** A API só aceita o código com pontos: `01.02.01.001`. */
 function pontuarServico(codigo: string): string {
-  return codigo.replace(/\D/g, '').replace(/^(\d{2})(\d{2})(\d{2})(\d{3})$/, '$1.$2.$3.$4')
+  const partes = codigo.replace(/\D/g, '').match(/^(\d{2})(\d{2})(\d{2})(\d{3})$/)
+  if (!partes) throw new Error(`Código de serviço inválido: "${codigo}". Informe 9 dígitos: cTribNac (6) + cTribMun (3).`)
+  return partes.slice(1).join('.')
 }
 
 async function saveDebugXml(xml: string, signedXml: string): Promise<void> {

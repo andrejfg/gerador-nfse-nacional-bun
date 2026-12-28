@@ -15,6 +15,7 @@ import type {
   RegistroEventoResponse,
 } from '../types/dtos.js'
 import type { DocumentoDistribuido, FiltroDistribuicao } from '../types/adn.js'
+import { normalizeCnpj, onlyDigits } from '../utils/cpf-cnpj.js'
 import { resolveAdnUrl, resolveBaseUrl } from '../utils/endpoint-resolver.js'
 import { decompressXml } from '../crypto/xml-signer.js'
 import { parseNfseXml } from '../xml/nfse-parser.js'
@@ -186,8 +187,8 @@ export class SefinClient {
     // Sem cnpjConsulta, o ADN recusa e-CNPJ válido sem dizer o motivo (visto em dez/2026).
     const cnpj = filtro.cnpjConsulta ?? (filtro.cpfConsulta ? undefined : this.cnpjCertificado)
     const query = new URLSearchParams({
-      ...(cnpj && { cnpjConsulta: cnpj }),
-      ...(filtro.cpfConsulta && { cpfConsulta: filtro.cpfConsulta }),
+      ...(cnpj && { cnpjConsulta: normalizeCnpj(cnpj) }),
+      ...(filtro.cpfConsulta && { cpfConsulta: onlyDigits(filtro.cpfConsulta) }),
       lote: 'true',
     })
     return lerLote(await this.getAdn(`/contribuintes/DFe/${ultimoNsu}?${query}`))
@@ -209,13 +210,16 @@ export class SefinClient {
     return this.getAdn(`/parametrizacao/${[codMunicipio, ...partes].map(encodeURIComponent).join('/')}`)
   }
 
-  /** No ADN, 404 com JSON é "nada encontrado"; sem JSON, é rota errada ou serviço fora do ar. */
+  /**
+   * No ADN, 404 com JSON é "nada encontrado"; sem JSON, é rota errada ou serviço fora do ar.
+   * `REJEICAO` é erro em qualquer status HTTP.
+   */
   private async getAdn<T>(path: string): Promise<T> {
     const res = await this.mtlsFetch(`${this.adnUrl}${path}`, { method: 'GET', headers: { 'Accept': 'application/json' } })
     const text = await res.text()
     let json: RespostaAdn | undefined
     try { json = JSON.parse(text) } catch { /* tratado abaixo */ }
-    if (json && (res.ok || res.status === 404)) return json as T
+    if (json && json.StatusProcessamento !== 'REJEICAO' && (res.ok || res.status === 404)) return json as T
     const motivo = json?.Erros?.map(e => `${e.Codigo}: ${e.Descricao}`).join('; ') || json?.mensagem || res.statusText
     throw new NfseApiError(`Erro ${res.status} no ADN: ${motivo}`, res.status, text)
   }
@@ -320,22 +324,24 @@ export class SefinClient {
 }
 
 interface RespostaAdn {
+  StatusProcessamento?: string
   mensagem?: string | null
   Erros?: { Codigo?: string; Descricao?: string }[] | null
   LoteDFe?: {
     NSU: number
     ChaveAcesso: string
     TipoDocumento: string
-    ArquivoXml: string
+    ArquivoXml?: string | null
     DataHoraGeracao: string
   }[] | null
 }
 
 function lerLote(res: RespostaAdn): Promise<DocumentoDistribuido[]> {
   return Promise.all((res.LoteDFe ?? []).map(async d => {
-    const xml = await decompressXml(d.ArquivoXml)
+    // Um arquivo ilegível não pode reter o lote: sem o NSU, a listagem nunca passaria dele.
+    const xml = d.ArquivoXml ? await decompressXml(d.ArquivoXml).catch(() => undefined) : undefined
     // O ADN manda o tipo do evento por nome; o código, o mesmo de `TipoEvento`, está no XML.
-    const evento = d.TipoDocumento === 'EVENTO' ? xml.match(/<e(\d{6})[\s>/]/)?.[1] : undefined
+    const evento = d.TipoDocumento === 'EVENTO' ? xml?.match(/<e(\d{6})[\s>/]/)?.[1] : undefined
     return {
       nsu: d.NSU,
       chaveAcesso: d.ChaveAcesso,
