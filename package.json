@@ -1,6 +1,6 @@
 {
   "name": "nfse-nacional",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "SDK TypeScript para emissão de NFS-e Nacional (SEFIN) — DPS, assinatura XMLDSig, DANF-Se em PDF e preview",
   "type": "module",
   "main": "./dist/index.js",
@@ -64,8 +64,8 @@
   "scripts": {
     "start": "bun src/index.ts",
     "example": "bun examples/run.ts",
-    "test": "bun test tests/crypto tests/data tests/utils tests/validator tests/xml tests/danfe",
-    "test:coverage": "bun test --coverage tests/crypto tests/data tests/utils tests/validator tests/xml tests/danfe",
+    "test": "bun test tests/crypto tests/data tests/service tests/utils tests/validator tests/xml tests/danfe",
+    "test:coverage": "bun test --coverage tests/crypto tests/data tests/service tests/utils tests/validator tests/xml tests/danfe",
     "test:e2e": "bun test tests/e2e/integration.test.ts",
     "test:node-mtls": "bun run build && node tests/http/sefin-client-node-mtls.test.mjs",
     "typecheck": "bun tsc --noEmit",

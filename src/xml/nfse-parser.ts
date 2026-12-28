@@ -11,13 +11,14 @@
 import { XMLParser } from 'fast-xml-parser'
 import type { AjusteBCData, ComercioExteriorData, IbsCbsData, InformacaoComplementarData } from '../types/dtos.js'
 
-const xmlParser = new XMLParser({
+export const xmlParser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: '@_',
   removeNSPrefix: true,
   parseTagValue: false,
   parseAttributeValue: false,
   trimValues: true,
+  htmlEntities: true, // sem isto, `&#13;` e `&#xE9;` saem como texto
 })
 
 // ---------------------------------------------------------------------------
@@ -67,14 +68,14 @@ const LISTAS = new Set([
  * Converte um grupo do XML mantendo os nomes do XSD. Valores e percentuais (`v*`, `p*`)
  * e quantidades (`qtd*`) viram número; o resto fica string. Campo ausente não aparece.
  */
-function arvore<T>(v: unknown, nome = ''): T | undefined {
+export function arvore<T>(v: unknown, nome = '', lerFornec: (r: Record<string, unknown> | undefined) => unknown = extractTomador): T | undefined {
   if (v === undefined || v === '') return undefined
-  if (Array.isArray(v)) return v.map(i => arvore(i, nome)) as T
+  if (Array.isArray(v)) return v.map(i => arvore(i, nome, lerFornec)) as T
   const r = rec(v)
   if (!r) return (/^([vp][A-Z]|qtd)/.test(nome) ? num(v) : String(v)) as T
   return Object.fromEntries(Object.entries(r).map(([k, filho]) => [
     k,
-    k === 'fornec' ? extractTomador(rec(filho)) : arvore(LISTAS.has(k) && !Array.isArray(filho) ? [filho] : filho, k),
+    k === 'fornec' ? lerFornec(rec(filho)) : arvore(LISTAS.has(k) && !Array.isArray(filho) ? [filho] : filho, k, lerFornec),
   ])) as T
 }
 

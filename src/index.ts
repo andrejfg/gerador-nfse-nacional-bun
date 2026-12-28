@@ -11,7 +11,7 @@
 export * from './types/index.js'
 
 // Services
-export { ContribuinteService, DpsValidationError, NfseNaoEncontradaError, NfseJaCanceladaError } from './service/contribuinte-service.js'
+export { ContribuinteService, DpsValidationError, NfseNaoEncontradaError, NfseJaCanceladaError, ListagemInterrompidaError } from './service/contribuinte-service.js'
 export { DanfeService } from './danfe/danfe-service.js'
 export type { DanfeResult, DanfeGenerateOptions, PreviewOptions, PreviewResult } from './danfe/danfe-service.js'
 export { DanfePreviewFormat } from './danfe/danfe-service.js'
@@ -22,6 +22,7 @@ export { buildPreviewSchema } from './danfe/preview-builder.js'
 // XML builders
 export { buildDpsXml } from './xml/dps-builder.js'
 export { buildPedRegEventoXml } from './xml/eventos-builder.js'
+export { camposPerdidos, parseDpsData } from './xml/dps-reader.js'
 export { parseNfseXml, parseDpsXml } from './xml/nfse-parser.js'
 export type { NfseSchema, InfNFSeSchema, DpsSchema as DpsXmlSchema } from './xml/nfse-parser.js'
 

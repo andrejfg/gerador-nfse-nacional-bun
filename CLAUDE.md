@@ -92,7 +92,7 @@ referenciadas em cadeia.
 src/
 ├── types/       DTOs (DpsData, NfseContext, …), enums, re-exports
 ├── validator/   Zod schema (dps-schema.ts) + regras de negócio (dps-validator.ts)
-├── xml/         buildDpsXml, buildPedRegEventoXml, parseNfseXml
+├── xml/         buildDpsXml, buildPedRegEventoXml, parseNfseXml, parseDpsData (inverso do builder)
 ├── crypto/      loadCertificate (A1 .pfx) + xml-signer (XMLDSig RSA-SHA256 + GZip/B64)
 ├── http/        SefinClient — camada baixa (mTLS, endpoints, parse de resposta)
 ├── service/     ContribuinteService — orquestração de alto nível (emitir, consultar, cancelar)
@@ -188,6 +188,12 @@ são óbvias a partir do nome do campo.
   no XML, nunca via `Date` (o fuso do servidor mudaria o documento).
   `danfe-especial.html` atende os novos fatos geradores (`cTribNac` 99.02 a 99.05); o
   99.01 fica no padrão. Mudança de CSS ou de bloco comum vale para os dois arquivos.
+- **Duas APIs do governo.** Emissão, consulta por chave e registro de evento são na SEFIN;
+  listagem (por NSU), eventos por chave e parâmetros municipais são no ADN. As rotas antigas
+  da SEFIN para isso respondem 404/405 (conferido em dez/2026). No ADN, 404 **com JSON** é
+  "nada encontrado"; sem JSON é falha, e `getAdn` lança.
+- **`cnpjConsulta` vai sempre no ADN**, tirado do CN do certificado: sem ele, a API recusa
+  e-CNPJ válido com `REJEICAO` e `Erros` vazio.
 - **Não existe API de PDF no governo**: suspensa em 03/08/2026 (NT 008).
 - **Cobertura total do XSD**: `tests/fixtures/dps-completas.ts` usa todos os elementos
   de `TCInfDPS`. Campo novo no builder entra ali; o teste de ida e volta acusa o que o
