@@ -17,7 +17,6 @@ export default defineConfig({
 		"fast-xml-parser",
 		"qrcode",
 		"node-forge",
-		"csv-parse",
 		"puppeteer",
 	],
 });

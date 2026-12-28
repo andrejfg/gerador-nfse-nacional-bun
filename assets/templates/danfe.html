@@ -1,339 +1,232 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <title>DANFSe - Documento Auxiliar da Nota Fiscal de Serviço Eletrônica</title>
+  <meta charset="UTF-8">
+  <title>DANFSe - Documento Auxiliar da NFS-e</title>
+  <!-- Leiaute do DANFSe v2.1: NT SE/CGNFS-e nº 008, v1.03.01 (Anexo I e item 2.4) -->
   <style>
+    @page { size: A4 portrait; margin: 0; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #000; background: #fff; }
-    .danfe { width: 210mm; margin: 0 auto; padding: 3mm 5mm; position: relative; }
+    body { background: #fff; color: #000; font: 7pt/1.12 "Microsoft Sans Serif", Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .danfe { position: relative; display: flex; flex-direction: column; width: 206mm; min-height: 292.5mm; margin: 2mm auto; border: 1pt solid #000; padding: 1mm; }
+    header, section { display: grid; grid-template-columns: repeat(4, 1fr); }
+    section { border-bottom: .5pt solid #000; }
+    section > div, section > h2 { min-width: 0; min-height: 6.3mm; padding: .3mm 1mm; overflow-wrap: anywhere; }
+    .s2 { grid-column: span 2; } .s3 { grid-column: span 3; } .s4 { grid-column: span 4; }
+    b { display: block; font: bold 6pt/1.1 Arial, Helvetica, sans-serif; }
+    span { display: block; }
+    h2 { font: bold 7pt/1.2 Arial, Helvetica, sans-serif; background: #f2f2f2; }
+    .destaque { background: #f2f2f2; }
 
-    .cancelada-ribbon {
-      display: {{IS_CANCELADA}};
-      position: absolute; top: 40mm; left: -10mm; right: -10mm;
-      text-align: center; background: rgba(255,0,0,0.15); border: 3px solid #cc0000;
-      color: #cc0000; font-size: 28pt; font-weight: bold; padding: 3mm 0;
-      transform: rotate(-8deg); z-index: 100; letter-spacing: 4px;
-    }
+    header { grid-template-columns: 1fr 2fr 1fr; align-items: center; min-height: 11.6mm; background: #f2f2f2; border-bottom: .5pt solid #000; }
+    .logo { padding-left: 1.5mm; }
+    .logo img { display: block; max-width: 42mm; max-height: 8.5mm; }
+    .titulo { text-align: center; font: bold 9pt/1.2 Arial, Helvetica, sans-serif; }
+    .titulo em { color: #f00; font-style: normal; }
+    .ambiente { font-size: 8pt; }
+    .ambiente small { font-size: 6pt; }
 
-    /* Header */
-    .header { border: 1px solid #000; margin-bottom: 1mm; display: flex; align-items: stretch; }
-    .header-logo { width: 24mm; padding: 1.5mm 2mm; text-align: center; border-right: 1px solid #000; display: flex; flex-direction: column; justify-content: center; }
-    .header-logo .logo-label { font-weight: bold; font-size: 12pt; }
-    .header-logo .logo-sub { font-size: 6pt; }
-    .header-center { flex: 1; text-align: center; padding: 1.5mm 2mm; border-right: 1px solid #000; display: flex; flex-direction: column; justify-content: center; }
-    .header-center h1 { font-size: 10pt; font-weight: bold; margin-bottom: 0.5mm; }
-    .header-center .header-subtitle { font-size: 8.5pt; font-weight: bold; color: #c00; }
-    .header-right { width: 38mm; padding: 1.5mm 2mm; font-size: 7pt; text-align: right; display: flex; flex-direction: column; justify-content: center; }
+    .identificacao { grid-auto-rows: minmax(6.9mm, auto); }
+    .identificacao b { font-size: 7pt; }
+    .qr { grid-column: 4; grid-row: 1 / span 4; padding-top: 1.5mm; }
+    .qr img { display: block; width: 16mm; height: 16mm; margin: 0 auto 1mm; }
+    .qr p { font-size: 6pt; }
 
-    /* Chave de Acesso */
-    .chave-box { border: 1px solid #000; padding: 1.5mm 2mm; margin-bottom: 1mm; display: flex; gap: 2mm; align-items: flex-start; }
-    .chave-info { flex: 1; min-width: 0; }
-    .chave-label { font-size: 6.5pt; font-weight: bold; color: #333; margin-bottom: 0.3mm; }
-    .chave-value { font-family: 'Courier New', monospace; font-size: 7pt; word-break: break-all; font-weight: bold; letter-spacing: 0.5px; margin-bottom: 1mm; }
-    .chave-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5mm 2mm; }
-    .meta-item .label { font-size: 5.5pt; color: #555; font-weight: bold; text-transform: uppercase; }
-    .meta-item .value { font-size: 7.5pt; }
-    .chave-qr { width: 26mm; flex-shrink: 0; text-align: center; }
-    .chave-qr img { width: 24mm; height: 24mm; }
-    .qr-legend { font-size: 5.5pt; color: #555; margin-top: 0.5mm; margin-bottom: 1mm; line-height: 1.3; text-align: center; }
+    .aviso { display: block; text-align: center; min-height: 3.2mm; }
+    section > div.s4 { min-height: 3.8mm; }
+    .complementares { display: block; flex: 1; border-bottom: 0; }
+    .complementares h2 { background: none; min-height: 3.9mm; }
+    .complementares div + div { margin-top: 1mm; }
+    .canhoto { border: 1pt solid #000; }
+    .canhoto > div { min-height: 7mm; }
+    .canhoto > div + div { border-left: 1pt solid #000; }
 
-    /* Seções */
-    .section { border: 1px solid #000; margin-bottom: 1mm; }
-    .section-title { background: #e8e8e8; padding: 0.5mm 2mm; font-weight: bold; font-size: 7pt; border-bottom: 1px solid #000; text-transform: uppercase; letter-spacing: 0.3px; }
-    .section-body { padding: 1mm 2mm; }
-
-    /* Grid de campos */
-    .fields { display: grid; gap: 0.5mm 3mm; }
-    .fields-2 { grid-template-columns: repeat(2, 1fr); }
-    .fields-3 { grid-template-columns: repeat(3, 1fr); }
-    .fields-4 { grid-template-columns: repeat(4, 1fr); }
-    .field-full { grid-column: 1 / -1; }
-    .field-2 { grid-column: span 2; }
-    .field .label { font-size: 6pt; font-weight: bold; color: #444; text-transform: uppercase; }
-    .field .value { font-size: 8pt; }
-
-    /* Linha separadora */
-    .interm-row { border: 1px solid #000; margin-bottom: 1mm; text-align: center; padding: 0.8mm 2mm; font-size: 7.5pt; font-weight: bold; }
-
-    /* Serviço - discriminação */
-    .desc-box { padding: 1mm 2mm; background: #f9f9f9; border: 1px solid #ddd; min-height: 7mm; font-size: 8pt; margin-top: 0.5mm; }
-
-    /* Totais de Tributos */
-    .trib-totais { border: 1px solid #000; margin-bottom: 1mm; }
-    .trib-totais .trib-title { background: #e8e8e8; padding: 0.5mm 2mm; font-weight: bold; font-size: 7pt; border-bottom: 1px solid #000; text-transform: uppercase; }
-    .trib-totais .trib-body { display: grid; grid-template-columns: repeat(3, 1fr); }
-    .trib-col { padding: 1mm 2mm; border-right: 1px solid #ccc; text-align: center; }
-    .trib-col:last-child { border-right: none; }
-    .trib-col .label { font-size: 6.5pt; font-weight: bold; color: #444; text-transform: uppercase; }
-    .trib-col .value { font-size: 9pt; font-weight: bold; }
-
-    /* Valor Líquido destacado */
-    .vliq-box { background: #f5f5f5; padding: 0.5mm 2mm; text-align: right; }
-    .vliq-box .label { font-size: 6.5pt; font-weight: bold; color: #444; text-transform: uppercase; }
-    .vliq-box .value { font-size: 11pt; font-weight: bold; }
-
-    /* IBS/CBS */
-    table.trib { width: 100%; border-collapse: collapse; font-size: 7.5pt; }
-    table.trib th { background: #e8e8e8; padding: 0.5mm 1.5mm; text-align: left; border: 1px solid #ccc; font-size: 6pt; text-transform: uppercase; font-weight: bold; }
-    table.trib td { padding: 0.5mm 1.5mm; border: 1px solid #ccc; text-align: right; }
-
-    .footer { border-top: 1px solid #ccc; margin-top: 2mm; padding-top: 1mm; font-size: 6.5pt; color: #888; text-align: center; }
+    .marca { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+    .marca span { font: bold 80pt Arial, Helvetica, sans-serif; color: #a6a6a6; opacity: .6; transform: rotate(-52deg); }
   </style>
 </head>
 <body>
 <div class="danfe">
-
-  <div class="cancelada-ribbon">CANCELADA</div>
-
-  <!-- HEADER -->
-  <div class="header">
-    <div class="header-logo">
-      <div class="logo-label">NFS<span style="color:#0066cc;">e</span></div>
-      <div class="logo-sub">Nota Fiscal de<br/>Serviço Eletrônico</div>
+  <header>
+    <div class="logo">{{LOGO_IMG}}</div>
+    <div class="titulo">DANFSe v2.1<br>Documento Auxiliar da NFS-e{{SEM_VALIDADE_HEADER:BEGIN}}<br><em>NFS-e SEM VALIDADE JURÍDICA</em>{{SEM_VALIDADE_HEADER:END}}</div>
+    <div class="ambiente">
+      {{MUNICIPIO_HEADER:BEGIN}}<p>Município: {{MUN_HEADER}}</p>{{MUNICIPIO_HEADER:END}}
+      <small>Ambiente Gerador: {{NFSE_AMBGER}}<br>Tipo de Ambiente: {{NFSE_TPAMB}}</small>
     </div>
-    <div class="header-center">
-      <h1>DANFSe v1.0<br/>Documento Auxiliar da NFS-e</h1>
-      {{SEM_VALIDADE_HEADER:BEGIN}}<div class="header-subtitle">NFS-e SEM VALIDADE JURÍDICA</div>{{SEM_VALIDADE_HEADER:END}}
-    </div>
-    <div class="header-right">
-      <div style="font-weight:bold;">Município {{MUN_HEADER}}</div>
-    </div>
-  </div>
-
-  <!-- CHAVE DE ACESSO -->
-  <div class="chave-box">
-    <div class="chave-info">
-      <div class="chave-label">Chave de Acesso da NFS-e</div>
-      <div class="chave-value">{{CHAVE_NFSE}}</div>
-      <div class="chave-meta">
-        <div class="meta-item"><div class="label">Número da NFS-e</div><div class="value"><strong>{{NFSE_NUMERO}}</strong></div></div>
-        <div class="meta-item"><div class="label">Competência da NFS-e</div><div class="value">{{NFSE_COMPETENCIA}}</div></div>
-        <div class="meta-item"><div class="label">Data e Hora da emissão da NFS-e</div><div class="value">{{NFSE_DH_PROC}}</div></div>
-        <div class="meta-item"><div class="label">Número da DPS</div><div class="value">{{DPS_NUMERO}}</div></div>
-        <div class="meta-item"><div class="label">Série da DPS</div><div class="value">{{DPS_SERIE}}</div></div>
-        <div class="meta-item"><div class="label">Data e Hora da emissão da DPS</div><div class="value">{{NFSE_DH_EMI}}</div></div>
-      </div>
-    </div>
-    <div class="chave-qr">
-      {{QRCODE_IMG}}
-    </div>
-  </div>
-  <div class="qr-legend">A autenticidade desta NFS-e pode ser verificada pela leitura deste código QR ou pela consulta da chave de acesso no portal nacional da NFS-e</div>
-
-  <!-- EMITENTE DA NFS-e -->
-  <div class="section">
-    <div class="section-title">Emitente da NFS-e — Prestador do Serviço</div>
-    <div class="section-body">
-      <div class="fields fields-4" style="margin-bottom:0.5mm;">
-        <div class="field"><div class="label">CNPJ / CPF / NIF</div><div class="value">{{PREST_CNPJ}}</div></div>
-        <div class="field"><div class="label">Inscrição Municipal</div><div class="value">{{PREST_IM}}</div></div>
-        <div class="field"><div class="label">Telefone</div><div class="value">{{PREST_FONE}}</div></div>
-        <div class="field"><div class="label">E-mail</div><div class="value">{{PREST_EMAIL}}</div></div>
-      </div>
-      <div class="fields fields-4" style="margin-bottom:0.5mm;">
-        <div class="field field-full"><div class="label">Nome / Nome Empresarial</div><div class="value" style="font-weight:bold;font-size:10pt;">{{PREST_XNOME}}</div></div>
-      </div>
-      <div class="fields fields-4" style="margin-bottom:0.5mm;">
-        <div class="field field-2"><div class="label">Endereço</div><div class="value">{{PREST_ENDERECO}}</div></div>
-        <div class="field"><div class="label">Município</div><div class="value">{{PREST_MUNICIPIO}}</div></div>
-        <div class="field"><div class="label">CEP</div><div class="value">{{PREST_CEP}}</div></div>
-      </div>
-      <div class="fields fields-2">
-        <div class="field"><div class="label">Simples Nacional na Data de Competência</div><div class="value">{{PREST_SIMPNAC}}</div></div>
-        <div class="field"><div class="label">Regime de Apuração Tributária pelo SN</div><div class="value">{{PREST_REGIME}}</div></div>
-      </div>
-    </div>
-  </div>
-
+  </header>
+  <section class="identificacao">
+    <div class="s3"><b>CHAVE DE ACESSO DA NFS-e</b><span>{{CHAVE_NFSE}}</span></div>
+    <div class="qr">{{QRCODE_IMG}}<p>A autenticidade desta NFS-e pode ser verificada pela leitura deste código QR ou pela consulta da chave de acesso no portal nacional da NFS-e</p></div>
+    <div><b>NÚMERO DA NFS-e</b><span>{{NFSE_NUMERO}}</span></div>
+    <div><b>COMPETÊNCIA DA NFS-e</b><span>{{NFSE_COMPETENCIA}}</span></div>
+    <div><b>DATA E HORA DA EMISSÃO DA NFS-e</b><span>{{NFSE_DH_PROC}}</span></div>
+    <div><b>NÚMERO DA DPS</b><span>{{DPS_NUMERO}}</span></div>
+    <div><b>SÉRIE DA DPS</b><span>{{DPS_SERIE}}</span></div>
+    <div><b>DATA E HORA DA EMISSÃO DA DPS</b><span>{{NFSE_DH_EMI}}</span></div>
+    <div class="destaque"><b>EMITENTE DA NFS-e</b><span>{{NFSE_EMITENTE}}</span></div>
+    <div><b>SITUAÇÃO DA NFS-e</b><span>{{NFSE_SITUACAO}}</span></div>
+    <div><b>FINALIDADE</b><span>{{NFSE_FINALIDADE}}</span></div>
+  </section>
+  <section>
+    <h2>PRESTADOR / FORNECEDOR</h2>
+    <div><b>CNPJ / CPF / NIF</b><span>{{PREST_CNPJ}}</span></div>
+    <div><b>Indicador Municipal (Inscrição)</b><span>{{PREST_IM}}</span></div>
+    <div><b>Telefone</b><span>{{PREST_FONE}}</span></div>
+    <div class="s2"><b>Nome / Nome Empresarial</b><span>{{PREST_XNOME}}</span></div>
+    <div><b>Município / Sigla UF</b><span>{{PREST_MUNICIPIO}}</span></div>
+    <div><b>Código IBGE / CEP</b><span>{{PREST_CEP}}</span></div>
+    <div class="s2"><b>Endereço</b><span>{{PREST_ENDERECO}}</span></div>
+    <div class="s2"><b>E-mail</b><span>{{PREST_EMAIL}}</span></div>
+    <div class="s2"><b>Simples Nacional na Data de Competência</b><span>{{PREST_SIMPNAC}}</span></div>
+    <div><b>Regime de Apuração Tributária pelo SN</b><span>{{PREST_REGAPUR}}</span></div>
+    <div><b>Reg. Apur. Tributária pelo SN para IBS/CBS</b><span>-</span></div>
+  </section>
   {{TOMADOR_IDENTIFIED:BEGIN}}
-  <div class="section">
-    <div class="section-title">Tomador do Serviço</div>
-    <div class="section-body">
-      <div class="fields fields-3" style="margin-bottom:0.5mm;">
-        <div class="field"><div class="label">CNPJ / CPF / NIF</div><div class="value">{{TOMA_CNPJ}}</div></div>
-        <div class="field"><div class="label">Inscrição Municipal</div><div class="value">{{TOMA_IM}}</div></div>
-        <div class="field"><div class="label">Telefone</div><div class="value">{{TOMA_FONE}}</div></div>
-        <div class="field field-full"><div class="label">Nome / Nome Empresarial</div><div class="value" style="font-weight:bold;">{{TOMA_XNOME}}</div></div>
-        <div class="field"><div class="label">E-mail</div><div class="value">{{TOMA_EMAIL}}</div></div>
-      </div>
-      <div class="fields fields-4">
-        <div class="field field-2"><div class="label">Endereço</div><div class="value">{{TOMA_ENDERECO}}</div></div>
-        <div class="field"><div class="label">Município</div><div class="value">{{TOMA_MUNICIPIO}}</div></div>
-        <div class="field"><div class="label">CEP</div><div class="value">{{TOMA_CEP}}</div></div>
-      </div>
-    </div>
-  </div>
+  <section>
+    <h2>TOMADOR / ADQUIRENTE</h2>
+    <div><b>CNPJ / CPF / NIF</b><span>{{TOMA_CNPJ}}</span></div>
+    <div><b>Indicador Municipal (Inscrição)</b><span>{{TOMA_IM}}</span></div>
+    <div><b>Telefone</b><span>{{TOMA_FONE}}</span></div>
+    <div class="s2"><b>Nome / Nome Empresarial</b><span>{{TOMA_XNOME}}</span></div>
+    <div><b>Município / Sigla UF</b><span>{{TOMA_MUNICIPIO}}</span></div>
+    <div><b>Código IBGE / CEP</b><span>{{TOMA_CEP}}</span></div>
+    <div class="s2"><b>Endereço</b><span>{{TOMA_ENDERECO}}</span></div>
+    <div class="s2"><b>E-mail</b><span>{{TOMA_EMAIL}}</span></div>
+  </section>
   {{TOMADOR_IDENTIFIED:END}}
-
-  <!-- INTERMEDIÁRIO -->
+  {{TOMADOR_NAO_IDENTIFICADO:BEGIN}}
+  <section class="aviso">TOMADOR/ADQUIRENTE DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e</section>
+  {{TOMADOR_NAO_IDENTIFICADO:END}}
+  {{DEST_IDENTIFIED:BEGIN}}
+  <section>
+    <h2>DESTINATÁRIO DA OPERAÇÃO</h2>
+    <div class="s2"><b>CNPJ / CPF / NIF</b><span>{{DEST_CNPJ}}</span></div>
+    <div><b>Telefone</b><span>{{DEST_FONE}}</span></div>
+    <div class="s2"><b>Nome / Nome Empresarial</b><span>{{DEST_XNOME}}</span></div>
+    <div><b>Município / Sigla UF</b><span>{{DEST_MUNICIPIO}}</span></div>
+    <div><b>Código IBGE / CEP</b><span>{{DEST_CEP}}</span></div>
+    <div class="s2"><b>Endereço</b><span>{{DEST_ENDERECO}}</span></div>
+    <div class="s2"><b>E-mail</b><span>{{DEST_EMAIL}}</span></div>
+  </section>
+  {{DEST_IDENTIFIED:END}}
+  {{DEST_TOMADOR:BEGIN}}
+  <section class="aviso">O DESTINATÁRIO É O PRÓPRIO TOMADOR/ADQUIRENTE DA OPERAÇÃO</section>
+  {{DEST_TOMADOR:END}}
+  {{DEST_NAO_IDENTIFICADO:BEGIN}}
+  <section class="aviso">DESTINATÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e</section>
+  {{DEST_NAO_IDENTIFICADO:END}}
   {{INTERM_DADOS_IDENTIFIED:BEGIN}}
-  <div class="section">
-    <div class="section-title">Intermediário do Serviço</div>
-    <div class="section-body">
-      <div class="fields fields-2">
-        <div class="field"><div class="label">CNPJ / CPF / NIF</div><div class="value">{{INTERM_CNPJ}}</div></div>
-        <div class="field"><div class="label">Nome / Nome Empresarial</div><div class="value">{{INTERM_XNOME}}</div></div>
-      </div>
-    </div>
-  </div>
+  <section>
+    <h2>INTERMEDIÁRIO DA OPERAÇÃO</h2>
+    <div><b>CNPJ / CPF / NIF</b><span>{{INTERM_CNPJ}}</span></div>
+    <div><b>Indicador Municipal (Inscrição)</b><span>{{INTERM_IM}}</span></div>
+    <div><b>Telefone</b><span>{{INTERM_FONE}}</span></div>
+    <div class="s2"><b>Nome / Nome Empresarial</b><span>{{INTERM_XNOME}}</span></div>
+    <div><b>Município / Sigla UF</b><span>{{INTERM_MUNICIPIO}}</span></div>
+    <div><b>Código IBGE / CEP</b><span>{{INTERM_CEP}}</span></div>
+    <div class="s2"><b>Endereço</b><span>{{INTERM_ENDERECO}}</span></div>
+    <div class="s2"><b>E-mail</b><span>{{INTERM_EMAIL}}</span></div>
+  </section>
   {{INTERM_DADOS_IDENTIFIED:END}}
   {{INTERM_NAO_IDENTIFICADO:BEGIN}}
-  <div class="interm-row">INTERMEDIÁRIO DO SERVIÇO NÃO IDENTIFICADO NA NFS-e</div>
+  <section class="aviso">INTERMEDIÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e</section>
   {{INTERM_NAO_IDENTIFICADO:END}}
-
-  {{SUBSTITUICAO_IDENTIFIED:BEGIN}}
-  <div class="section">
-    <div class="section-title">Substituição de NFS-e</div>
-    <div class="section-body">
-      <div class="fields fields-3">
-        <div class="field field-full"><div class="label">Chave NFS-e Substituída</div><div class="value" style="font-family:'Courier New',monospace;font-size:7.5pt;letter-spacing:1px;">{{SUBST_CHAVE}}</div></div>
-        <div class="field"><div class="label">Código Motivo</div><div class="value">{{SUBST_CMOTIVO}}</div></div>
-        <div class="field field-full"><div class="label">Descrição do Motivo</div><div class="value">{{SUBST_XMOTIVO}}</div></div>
-      </div>
-    </div>
-  </div>
-  {{SUBSTITUICAO_IDENTIFIED:END}}
-
-  <!-- SERVIÇO PRESTADO -->
-  <div class="section">
-    <div class="section-title">Serviço Prestado</div>
-    <div class="section-body">
-      <div class="fields fields-4" style="margin-bottom:0.5mm;">
-        <div class="field field-2"><div class="label">Código de Tributação Nacional</div><div class="value">{{SERVICO_CTRIBNAC}}</div></div>
-        <div class="field"><div class="label">Código de Tributação Municipal</div><div class="value">{{SERVICO_XCM}}</div></div>
-        <div class="field"><div class="label">Local da Prestação</div><div class="value">{{SERVICO_XCLES}}</div></div>
-        <div class="field"><div class="label">País da Prestação</div><div class="value">{{SERVICO_XPA}}</div></div>
-      </div>
-      <div class="field field-full">
-        <div class="label">Descrição do Serviço</div>
-        <div class="desc-box">{{SERVICO_DESCRICAO}}</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- TRIBUTAÇÃO MUNICIPAL -->
-  <div class="section">
-    <div class="section-title">Tributação Municipal</div>
-    <div class="section-body">
-      <div class="fields fields-4" style="margin-bottom:0.5mm;">
-        <div class="field"><div class="label">Tributação do ISSQN</div><div class="value">{{ISSQN_TPIMUNICIPAL}}</div></div>
-        <div class="field"><div class="label">País Resultado da Prestação do Serviço</div><div class="value">{{ISSQN_CPAISRESULT}}</div></div>
-        <div class="field"><div class="label">Município de Incidência do ISSQN</div><div class="value">{{ISSQN_CMUNICIPIO}}</div></div>
-        <div class="field"><div class="label">Regime Especial de Tributação</div><div class="value">{{ISSQN_REGESPECIA}}</div></div>
-      </div>
-      <div class="fields fields-4" style="margin-bottom:0.5mm;">
-        <div class="field"><div class="label">Tipo de Imunidade</div><div class="value">{{ISSQN_TPIMUNIDADE}}</div></div>
-        <div class="field"><div class="label">Suspensão da Exigibilidade do ISSQN</div><div class="value">{{ISSQN_TPSUSP_TEXT}}</div></div>
-        <div class="field"><div class="label">Número Processo Suspensão</div><div class="value">{{ISSQN_NPROCESSO}}</div></div>
-        <div class="field"><div class="label">Benefício Municipal</div><div class="value">{{ISSQN_NBM}}</div></div>
-      </div>
-      <div class="fields fields-4" style="margin-bottom:0.5mm;">
-        <div class="field"><div class="label">Valor do Serviço</div><div class="value">{{ISSQN_VSERVICO}}</div></div>
-        <div class="field"><div class="label">Desconto Incondicionado</div><div class="value">{{ISSQN_VDESCINCOND}}</div></div>
-        <div class="field"><div class="label">Total Deduções/Reduções</div><div class="value">{{ISSQN_VDEDUCOES}}</div></div>
-        <div class="field"><div class="label">Cálculo do BM</div><div class="value">-</div></div>
-      </div>
-      <div class="fields fields-4">
-        <div class="field"><div class="label">BC ISSQN</div><div class="value">{{ISSQN_VBASE}}</div></div>
-        <div class="field"><div class="label">Alíquota Aplicada</div><div class="value">{{ISSQN_PALIQ}}</div></div>
-        <div class="field"><div class="label">Retenção do ISSQN</div><div class="value">{{ISSQN_RET}}</div></div>
-        <div class="field"><div class="label">ISSQN Apurado</div><div class="value" style="font-weight:bold;">{{ISSQN_VCALCBM}}</div></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- TRIBUTAÇÃO FEDERAL -->
-  <div class="section">
-    <div class="section-title">Tributação Federal</div>
-    <div class="section-body">
-      <div class="fields fields-4" style="margin-bottom:0.5mm;">
-        <div class="field"><div class="label">IRRF</div><div class="value">{{IRRF_VALUE}}</div></div>
-        <div class="field"><div class="label">Contribuição Previdenciária - Retida</div><div class="value">{{FED_CONTRIB_PREV}}</div></div>
-        <div class="field"><div class="label">Contribuições Sociais - Retidas</div><div class="value">{{FED_CONTRIB_SOC}}</div></div>
-        <div class="field"><div class="label">Descrição Contrib. Sociais - Retidas</div><div class="value">{{FED_CONTRIB_SOC_DESC}}</div></div>
-      </div>
-      <div class="fields fields-4">
-        <div class="field"><div class="label">PIS - Débito Apuração Própria</div><div class="value">{{FED_PIS_PROPRIO}}</div></div>
-        <div class="field"><div class="label">COFINS - Débito Apuração Própria</div><div class="value">{{FED_COFINS_PROPRIO}}</div></div>
-      </div>
-    </div>
-  </div>
-
-  {{IBSCBS_IDENTIFIED:BEGIN}}
-  <div class="section">
-    <div class="section-title">IBS / CBS (Reforma Tributária)</div>
-    <div class="section-body">
-      <table class="trib">
-        <thead><tr><th>Base Cálculo</th><th>Alíq. IBS UF</th><th>IBS UF</th><th>Alíq. IBS Mun</th><th>IBS Mun</th><th>Alíq. CBS</th><th>CBS</th><th>IBS Total</th><th>Total NF</th></tr></thead>
-        <tbody><tr>
-          <td>{{IBSCBS_VBC}}</td><td>{{IBSCBS_PIBSUF}}</td><td>{{IBSCBS_VIBSUF}}</td>
-          <td>{{IBSCBS_PIBSMUN}}</td><td>{{IBSCBS_VIBSMUN}}</td>
-          <td>{{IBSCBS_PCBS}}</td><td>{{IBSCBS_VCBS}}</td>
-          <td>{{IBSCBS_VIBSTOT}}</td><td><strong>{{IBSCBS_VTOTNF}}</strong></td>
-        </tr></tbody>
-      </table>
-    </div>
-  </div>
-  {{IBSCBS_IDENTIFIED:END}}
-
-  <!-- VALOR TOTAL DA NFS-E -->
-  <div class="section">
-    <div class="section-title">Valor Total da NFS-e</div>
-    <div class="section-body">
-      <div class="fields fields-4" style="margin-bottom:0.5mm;">
-        <div class="field"><div class="label">Valor do Serviço</div><div class="value">{{FINANCEIRO_VSERVICO}}</div></div>
-        <div class="field"><div class="label">Desconto Condicionado</div><div class="value">{{FINANCEIRO_VDESCCONDICIONAL}}</div></div>
-        <div class="field"><div class="label">Desconto Incondicionado</div><div class="value">{{FINANCEIRO_VDESCONTOINCOND}}</div></div>
-        <div class="field"><div class="label">ISSQN Retido</div><div class="value">{{FINANCEIRO_VISSQN_RETIDO}}</div></div>
-      </div>
-      <div class="fields fields-4" style="margin-bottom:0.5mm;">
-        <div class="field"><div class="label">Total das Retenções Federais</div><div class="value">{{FINANCEIRO_TOTALRET}}</div></div>
-        <div class="field"><div class="label">PIS/COFINS - Débito Apur. Própria</div><div class="value">{{FINANCEIRO_PISCOFINS_PROPRIO}}</div></div>
-        <div class="field"></div>
-        <div class="field vliq-box">
-          <div class="label">Valor Líquido da NFS-e</div>
-          <div class="value">{{FINANCEIRO_VLIQ}}</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- TOTAIS APROXIMADOS DOS TRIBUTOS -->
-  <div class="trib-totais">
-    <div class="trib-title">Totais Aproximados dos Tributos</div>
-    <div class="trib-body">
-      <div class="trib-col"><div class="label">Federais</div><div class="value">{{TRIB_PCT_FED}}</div></div>
-      <div class="trib-col"><div class="label">Estaduais</div><div class="value">{{TRIB_PCT_EST}}</div></div>
-      <div class="trib-col"><div class="label">Municipais</div><div class="value">{{TRIB_PCT_MUN}}</div></div>
-    </div>
-  </div>
-
-  <!-- INFORMAÇÕES COMPLEMENTARES -->
-  <div class="section">
-    <div class="section-title">Informações Complementares</div>
-    <div class="section-body" style="min-height:8mm;font-size:8pt;">
-      <div class="fields fields-3" style="margin-bottom:0.5mm;">
-        <div class="field"><div class="label">NBS</div><div class="value">{{COMPL_NBS}}</div></div>
-        <div class="field"><div class="label">Doc. Técnico</div><div class="value">{{COMPLEMENTO_IDDOCTEC}}</div></div>
-        <div class="field"><div class="label">Pedido</div><div class="value">{{COMPLEMENTO_XPED}}</div></div>
-      </div>
-      <div class="field field-full" style="margin-bottom:1mm;">
-        <div class="label">Informações Adicionais</div>
-        <div class="desc-box" style="min-height:6mm;">{{COMPLEMENTO_XINFADINAL}}</div>
-      </div>
-      <div class="field field-full">
-        <div class="label">Informações da Administração Tributária Municipal</div>
-        <div class="desc-box" style="min-height:4mm;">{{COMPLEMENTO_XOUTINF}}</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="footer">
-    <p>DANFSe – Documento Auxiliar da Nota Fiscal de Serviço Eletrônica</p>
-    <p>{{SEM_VALIDADE_FOOTER:BEGIN}}Este documento não tem valor fiscal. {{SEM_VALIDADE_FOOTER:END}}Verifique a autenticidade em <strong>nfse.gov.br</strong> informando a chave de acesso.</p>
-  </div>
-
+  <section>
+    <h2>SERVIÇO PRESTADO</h2>
+    <div><b>Código de Tributação Nacional / Municipal</b><span>{{SERVICO_CTRIBNAC}}</span></div>
+    <div><b>Código da NBS</b><span>{{SERVICO_XNS}}</span></div>
+    <div><b>Local da Prestação / Sigla UF / País</b><span>{{SERVICO_LOCAL}}</span></div>
+    <div class="s4"><span>{{SERVICO_XTRIB}}</span></div>
+    <div class="s4"><b>Descrição do Serviço</b><span>{{SERVICO_DESCRICAO}}</span></div>
+  </section>
+  {{ISSQN_SUJEITO:BEGIN}}
+  <section>
+    <h2>TRIBUTAÇÃO MUNICIPAL (ISSQN)</h2>
+    <div><b>Tipo de Tributação do ISSQN</b><span>{{ISSQN_TIPO}}</span></div>
+    <div class="s2"><b>Município / Sigla UF / País da Incidência do ISSQN</b><span>{{ISSQN_INCIDENCIA}}</span></div>
+    {{ISSQN_REGIME:BEGIN}}
+    <div><b>Regime Especial de Tributação do ISSQN</b><span>{{ISSQN_REGESPECIA}}</span></div>
+    <div><b>Tipo de Imunidade do ISSQN</b><span>{{ISSQN_TPIMUNIDADE}}</span></div>
+    <div><b>Suspensão da Exigibilidade do ISSQN</b><span>{{ISSQN_SUSPENSAO}}</span></div>
+    <div><b>Número Processo Suspensão</b><span>{{ISSQN_NPROCESSO}}</span></div>
+    {{ISSQN_REGIME:END}}
+    {{ISSQN_REDUCOES:BEGIN}}
+    <div><b>Benefício Municipal</b><span>{{ISSQN_BM}}</span></div>
+    <div><b>Cálculo do BM</b><span>{{ISSQN_VCALCBM}}</span></div>
+    <div><b>Total de Ajustes (Deduções/Reduções)</b><span>{{ISSQN_VAJUSTES}}</span></div>
+    <div><b>Desconto Incondicionado</b><span>{{ISSQN_VDESCINCOND}}</span></div>
+    {{ISSQN_REDUCOES:END}}
+    <div><b>BC ISSQN</b><span>{{ISSQN_VBASE}}</span></div>
+    <div><b>Alíquota Aplicada</b><span>{{ISSQN_PALIQ}}</span></div>
+    <div><b>Retenção do ISSQN</b><span>{{ISSQN_RET}}</span></div>
+    <div><b>ISSQN Apurado</b><span>{{ISSQN_VISSQN}}</span></div>
+  </section>
+  {{ISSQN_SUJEITO:END}}
+  {{ISSQN_NAO_SUJEITO:BEGIN}}
+  <section class="aviso">TRIBUTAÇÃO MUNICIPAL (ISSQN) - OPERAÇÃO NÃO SUJEITA AO ISSQN</section>
+  {{ISSQN_NAO_SUJEITO:END}}
+  <section>
+    <h2>TRIBUTAÇÃO FEDERAL (EXCETO CBS)</h2>
+    <div><b>IRRF</b><span>{{FED_IRRF}}</span></div>
+    <div><b>Contribuição Previdenciária - Retida</b><span>{{FED_CONTRIB_PREV}}</span></div>
+    <div><b>Contribuições Sociais - Retidas</b><span>{{FED_CONTRIB_SOC}}</span></div>
+    {{PIS_COFINS:BEGIN}}
+    <div><b>PIS - Débito Apuração Própria</b><span>{{FED_PIS_PROPRIO}}</span></div>
+    <div><b>COFINS - Débito Apuração Própria</b><span>{{FED_COFINS_PROPRIO}}</span></div>
+    <div class="s2"><b>Descrição Contrib. Sociais - Retidas</b><span>{{FED_CONTRIB_SOC_DESC}}</span></div>
+    {{PIS_COFINS:END}}
+  </section>
+  <section>
+    <h2>TRIBUTAÇÃO IBS / CBS</h2>
+    <div><b>CST / cClassTrib</b><span>{{IBSCBS_CST}}</span></div>
+    <div class="s2"><b>Indicador de Operação / Código IBGE Incidência / Município Incidência / Sigla UF</b><span>{{IBSCBS_INCIDENCIA}}</span></div>
+    <div><b>Ajustes da Base de Cálculo</b><span>{{IBSCBS_VAJUSTES}}</span></div>
+    <div><b>Base de Cálculo Após Ajustes</b><span>{{IBSCBS_VBC}}</span></div>
+    <div><b>Red. Alíquota IBS / Red. Alíquota CBS</b><span>{{IBSCBS_PRED}}</span></div>
+    <div><b>Alíquota - IBS UF / IBS Mun</b><span>{{IBSCBS_PIBS}}</span></div>
+    <div><b>Alíq. Efetiva Municipal - IBS</b><span>{{IBSCBS_PEFETMUN}}</span></div>
+    <div><b>Valor Apurado Municipal - IBS</b><span>{{IBSCBS_VIBSMUN}}</span></div>
+    <div><b>Alíq. Efetiva Estadual - IBS</b><span>{{IBSCBS_PEFETUF}}</span></div>
+    <div><b>Valor Apurado Estadual - IBS</b><span>{{IBSCBS_VIBSUF}}</span></div>
+    <div><b>Valor Total Apurado - IBS</b><span>{{IBSCBS_VIBSTOT}}</span></div>
+    <div><b>Alíquota - CBS</b><span>{{IBSCBS_PCBS}}</span></div>
+    <div><b>Alíquota Efetiva - CBS</b><span>{{IBSCBS_PEFETCBS}}</span></div>
+    <div><b>Valor Total Apurado - CBS</b><span>{{IBSCBS_VCBS}}</span></div>
+  </section>
+  {{SIMPLES_NACIONAL:BEGIN}}
+  <!-- Sem valores: o XSD v1.02 ainda não tem vReceitaBrutaSN nem gTribSN -->
+  <section>
+    <h2>SIMPLES NACIONAL</h2>
+    <div class="s3"><b>Receita Bruta no Simples Nacional</b><span>-</span></div>
+    <div><b>Alíq. Total do IBS no Simples Nacional</b><span>-</span></div>
+    <div><b>Valor Apurado do IBS no Simples Nacional</b><span>-</span></div>
+    <div><b>Alíq. da CBS no Simples Nacional</b><span>-</span></div>
+    <div><b>Valor Apurado da CBS no Simples Nacional</b><span>-</span></div>
+  </section>
+  {{SIMPLES_NACIONAL:END}}
+  <section>
+    <h2>VALOR TOTAL DA NFS-e</h2>
+    <div><b>VALOR DA OPERAÇÃO / SERVIÇO</b><span>{{TOTAL_VSERVICO}}</span></div>
+    <div><b>Desconto Incondicionado</b><span>{{TOTAL_VDESCINCOND}}</span></div>
+    <div><b>Desconto Condicionado</b><span>{{TOTAL_VDESCCOND}}</span></div>
+    <div><b>Total das Retenções (ISSQN / Federais)</b><span>{{TOTAL_VRETENCOES}}</span></div>
+    <div><b>VALOR LÍQUIDO DA NFS-e</b><span>{{TOTAL_VLIQ}}</span></div>
+    <div><b>Total do IBS/CBS</b><span>{{TOTAL_VIBSCBS}}</span></div>
+    <div class="destaque"><b>VALOR LÍQUIDO DA NFS-e + IBS/CBS</b><span>{{TOTAL_VTOTNF}}</span></div>
+  </section>
+  <section class="complementares">
+    <h2>INFORMAÇÕES COMPLEMENTARES</h2>
+    <div class="s4"><span>{{INF_COMPLEMENTARES}}</span></div>
+    <div class="s4"><span>{{TOTAIS_TRIBUTOS}}</span></div>
+  </section>
+  <section class="canhoto">
+    <div><b>DATA CIENTIFICAÇÃO:</b></div>
+    <div><b>IDENTIFICAÇÃO E ASSINATURA</b></div>
+    <div class="s2"><b>Nº NFS-e / CHAVE NFS-e</b><span>{{NFSE_NUMERO}} / {{CHAVE_NFSE}}</span></div>
+  </section>
+  {{IS_CANCELADA:BEGIN}}<div class="marca"><span>CANCELADA</span></div>{{IS_CANCELADA:END}}
+  {{IS_SUBSTITUIDA:BEGIN}}<div class="marca"><span>SUBSTITUÍDA</span></div>{{IS_SUBSTITUIDA:END}}
 </div>
 </body>
 </html>

@@ -71,14 +71,14 @@ const tomadorExterior = {
     // Endereço no exterior — sem cMun (IBGE). País em código alfabético.
     exterior: {
       cPais: 'SA',                 // Arábia Saudita
-      cEndPost: '13332-0000',
+      cEndPost: '00000-0000',
       xCidade: 'RIYADH',
       xEstProvReg: 'ARABIA SAUDITA',
     },
-    xLgr: 'VILLA',
-    nro: '124',
-    xCpl: 'BUSINESS DISTRICT 0000',
-    xBairro: 'AL ARID UNIT 2',
+    xLgr: 'EXAMPLE STREET',
+    nro: '100',
+    xCpl: 'SUITE 100',
+    xBairro: 'CENTRAL DISTRICT',
   },
 }
 
@@ -149,7 +149,7 @@ const dps: DpsData = {
         mdPrestacao: ModoPrestacaoComExt.Transfronteirico,
         vincPrest: VinculoPrestacao.SemVinculo,
         tpMoeda: CodigoMoeda.DolarEUA,         // código da moeda (tabela BACEN)
-        vServMoeda: env.valorServico,          // valor na moeda estrangeira
+        vFatura: env.valorServico,          // valor da fatura na moeda estrangeira
         mecAFComexP: MecAFComexPrestador.Nenhum,
         mecAFComexT: MecAFComexTomador.Nenhum,
         movTempBens: MovimentacaoTemporariaBens.Nao,

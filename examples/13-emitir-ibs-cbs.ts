@@ -1,10 +1,11 @@
 /**
  * Exemplo 13 — Emissão com IBS/CBS (Reforma Tributária) — tomador NACIONAL
  *
- * Demonstra o bloco `<IBSCBS>` do DPS na versão 1.01 do layout. O que se envia
- * é mínimo — quatro escalares + `CST`/`cClassTrib`:
+ * Demonstra o bloco `<IBSCBS>` do DPS na versão 1.02 do layout (NT 009). O que se envia
+ * é mínimo — dois escalares + `CST`/`cClassTrib`:
  *
- *   IBSCBS > finNFSe, indFinal?, cIndOp, indDest, valores > trib > gIBSCBS
+ *   IBSCBS > indFinal?, cIndOp?, valores > trib > CST, cClassTrib
+ *   (na v1.02, finNFSe e indDest saíram do bloco: o builder os emite em infDPS)
  *
  * Todo o resto (`cLocalidadeIncid`, alíquotas `pIBSUF`/`pIBSMun`/`pCBS`,
  * `totCIBS`) é **calculado pela SEFIN** e volta no XML da NFS-e — este exemplo
@@ -56,9 +57,7 @@ import {
   TipoRetencaoPisCofins,
   OpcaoSimplesNacional,
   RegimeEspecialTributacao,
-  FinalidadeNFSe,
   IndicadorConsumidorFinal,
-  IndicadorDestinatario,
   CodigoIndOp,
   CstIbsCbs,
   ClassTribIbsCbs,
@@ -173,16 +172,12 @@ const dps: DpsData = {
 
     // Bloco da Reforma Tributária. Só isto é enviado — o cálculo é da SEFIN.
     ibsCbs: {
-      finNFSe: FinalidadeNFSe.Normal,
       indFinal: IndicadorConsumidorFinal.Nao,
       cIndOp: CodigoIndOp.DemaisServicosAdquirenteNoPais,        // 100301
-      indDest: IndicadorDestinatario.TomadorEhDestinatario,
       valores: {
         trib: {
-          gIBSCBS: {
-            CST: CstIbsCbs.TributacaoIntegral,                   // 000
-            cClassTrib: ClassTribIbsCbs.TributacaoIntegral,      // 000001
-          },
+          CST: CstIbsCbs.TributacaoIntegral,                   // 000
+          cClassTrib: ClassTribIbsCbs.TributacaoIntegral,      // 000001
         },
       },
     },

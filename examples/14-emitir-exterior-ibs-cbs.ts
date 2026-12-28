@@ -64,9 +64,7 @@ import {
   MecAFComexTomador,
   MovimentacaoTemporariaBens,
   EnvioMDIC,
-  FinalidadeNFSe,
   IndicadorConsumidorFinal,
-  IndicadorDestinatario,
   CodigoIndOp,
   CstIbsCbs,
   ClassTribIbsCbs,
@@ -95,15 +93,15 @@ const tomadorExterior = {
       xCidade: 'Road Town',
       xEstProvReg: 'Tortola',
     },
-    xLgr: 'Wickhams Cay II',
+    xLgr: 'Example Street',
     nro: 'S/N',
-    xCpl: 'Corporate Services Centre',
+    xCpl: 'Suite 100',
     xBairro: 'N/A',
   },
 }
 
-/** Valor do serviço na moeda estrangeira — ajuste conforme o câmbio da fatura. */
-const vServMoeda = env.valorServico
+/** Valor da fatura na moeda estrangeira — ajuste conforme o câmbio. */
+const vFatura = env.valorServico
 
 // ---------------------------------------------------------------------------
 // Contexto de homologação — certificado em memória
@@ -171,7 +169,7 @@ const dps: DpsData = {
         mdPrestacao: ModoPrestacaoComExt.Transfronteirico,
         vincPrest: VinculoPrestacao.SemVinculo,
         tpMoeda: CodigoMoeda.DolarEUA,         // código da moeda (tabela BACEN)
-        vServMoeda,                            // valor na moeda estrangeira
+        vFatura,                               // valor da fatura na moeda estrangeira
         mecAFComexP: MecAFComexPrestador.Nenhum,
         mecAFComexT: MecAFComexTomador.Nenhum,
         movTempBens: MovimentacaoTemporariaBens.Nao,
@@ -201,16 +199,12 @@ const dps: DpsData = {
 
     // Bloco da Reforma Tributária — exportação de serviço.
     ibsCbs: {
-      finNFSe: FinalidadeNFSe.Normal,
       indFinal: IndicadorConsumidorFinal.Nao,
       cIndOp: CodigoIndOp.DemaisServicosAdquirenteExterior,      // 100302
-      indDest: IndicadorDestinatario.TomadorEhDestinatario,
       valores: {
         trib: {
-          gIBSCBS: {
-            CST: CstIbsCbs.ImunidadeNaoIncidencia,               // 410
-            cClassTrib: ClassTribIbsCbs.ExportacaoBensServicos,  // 410004
-          },
+          CST: CstIbsCbs.ImunidadeNaoIncidencia,               // 410
+          cClassTrib: ClassTribIbsCbs.ExportacaoBensServicos,  // 410004
         },
       },
     },

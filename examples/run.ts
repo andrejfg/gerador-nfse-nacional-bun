@@ -19,6 +19,7 @@ const examples: Record<string, string> = {
   "12": "examples/12-emitir-exterior-sem-nif.ts",
   "13": "examples/13-emitir-ibs-cbs.ts",
   "14": "examples/14-emitir-exterior-ibs-cbs.ts",
+  "15": "examples/15-competencia-retroativa.ts",
 };
 
 const base = examples[num];

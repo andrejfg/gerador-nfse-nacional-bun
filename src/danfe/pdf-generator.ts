@@ -16,7 +16,7 @@ export interface PdfOptions {
 const DEFAULT_OPTIONS: PdfOptions = {
   format: 'A4',
   printBackground: true,
-  marginTop: '10mm',
+  marginTop: '0mm',
   marginBottom: '0mm',
   marginLeft: '0mm',
   marginRight: '0mm',

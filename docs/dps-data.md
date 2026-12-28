@@ -261,7 +261,7 @@ import { TributacaoIssqn, TipoImunidade, TipoRetencaoIssqn } from 'nfse-nacional
 // dentro de tributacao:
 issqn: {
   tributacaoIssqn: TributacaoIssqn.Imunidade,                 // 2
-  tipoImunidade: TipoImunidade.EntidadesAssistenciais,        // fundamento (CF88 Art.150 VI 'c')
+  tipoImunidade: TipoImunidade.PartidosSindicatosEducacaoAssistencia, // fundamento (CF88 Art.150 VI 'c')
   tipoRetencaoIssqn: TipoRetencaoIssqn.NaoRetido,             // 1 — não há ISS a reter
   // sem `aliquota` / sem `vISSQN`: operação imune não apura imposto
 }
@@ -273,8 +273,7 @@ issqn: {
 
 > **Não incidência** (`tributacaoIssqn = 4`) e **exportação de serviço**
 > (`tributacaoIssqn = 3`) seguem o mesmo padrão de não apurar ISS. A exportação
-> exige ainda o país de resultado (`cPaisResult`), ainda **não suportado** pelo
-> builder — emita pela situação `1`/`2`/`4` por enquanto.
+> exige ainda `paisResultado` (`cPaisResult`, ISO de 2 letras).
 
 ### `TributacaoFederalData` — `tribFed`
 
@@ -283,6 +282,7 @@ PIS e COFINS (IN RFB 1.234/2012).
 
 | Campo | Tipo | XML | Descrição |
 |-------|------|-----|-----------|
+| `valorRetidoCp` | `number` | `vRetCP` | Contribuição previdenciária retida. |
 | `valorRetidoIrrf` | `number` | `vRetIRRF` | IRRF retido na fonte. |
 | `valorRetidoCsll` | `number` | `vRetCSLL` | CSLL retida na fonte. |
 | `cstPisCofins` | `string` | `cstPisCofins` | CST do PIS/COFINS. |
@@ -291,7 +291,7 @@ PIS e COFINS (IN RFB 1.234/2012).
 | `aliquotaCofins` | `number` | `pAliqCofins` | Alíquota COFINS em decimal. Ex.: `0.03`. |
 | `valorPis` | `number` | `vPis` | Valor do PIS. |
 | `valorCofins` | `number` | `vCofins` | Valor do COFINS. |
-| `tipoRetencaoPisCofins` | `TipoRetencaoPisCofins` | — | `0` Não retido · `1` Retido. |
+| `tipoRetencaoPisCofins` | `TipoRetencaoPisCofins` | `tpRetPisCofins` | `0` a `9`: combinação de PIS, COFINS e CSLL retidos (ver enum). |
 
 ### Campos de total de tributos
 

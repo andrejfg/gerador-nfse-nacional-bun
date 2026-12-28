@@ -79,27 +79,47 @@ export enum TipoRetencaoIssqn {
   RetidoIntermediario = 3,
 }
 
+/** Retenção de PIS/COFINS/CSLL (`tpRetPisCofins`) — XSD `TSTipoRetPISCofins` v1.02. */
 export enum TipoRetencaoPisCofins {
+  /** PIS/COFINS/CSLL não retidos. */
   NaoRetido = 0,
+  /** PIS/COFINS retidos. */
   Retido = 1,
+  /** PIS/COFINS não retidos. */
+  PisCofinsNaoRetidos = 2,
+  /** PIS/COFINS/CSLL retidos. */
+  PisCofinsCsllRetidos = 3,
+  /** PIS/COFINS retidos, CSLL não retido. */
+  PisCofinsRetidosCsllNaoRetido = 4,
+  /** PIS retido, COFINS/CSLL não retidos. */
+  SomentePisRetido = 5,
+  /** COFINS retido, PIS/CSLL não retidos. */
+  SomenteCofinsRetido = 6,
+  /** PIS não retido, COFINS/CSLL retidos. */
+  CofinsCsllRetidos = 7,
+  /** PIS/COFINS não retidos, CSLL retido. */
+  SomenteCsllRetido = 8,
+  /** COFINS não retido, PIS/CSLL retidos. */
+  PisCsllRetidos = 9,
 }
 
+/** Fundamento da imunidade do ISSQN (`tpImunidade`) — CF88, art. 150, VI. */
 export enum TipoImunidade {
-  SemImunidade = 0,
+  /** Tipo não informado na nota de origem. */
+  NaoInformadoNaOrigem = 0,
+  /** Alínea "a": patrimônio, renda ou serviços, uns dos outros. */
   PatrimonioRendaServicos = 1,
+  /** Alínea "b": templos de qualquer culto. */
   Templos = 2,
-  PartidosPoliticos = 3,
-  EntidadesEducacionais = 4,
-  EntidadesAssistenciais = 5,
-}
-
-export enum TipoDeducaoReducao {
-  Deducao = 1,
-  Reducao = 2,
+  /** Alínea "c": partidos, sindicatos, instituições de educação e de assistência social. */
+  PartidosSindicatosEducacaoAssistencia = 3,
+  /** Alínea "d": livros, jornais, periódicos e o papel de impressão. */
+  LivrosJornaisPeriodicos = 4,
+  /** Alínea "e": fonogramas e videofonogramas musicais. */
+  Fonogramas = 5,
 }
 
 export enum TipoSuspensao {
-  SemSuspensao = 0,
   SuspensaoJudicial = 1,
   SuspensaoAdministrativa = 2,
 }
@@ -124,16 +144,85 @@ export enum RegimeEspecialTributacao {
   MicroEmpresarioEmpresaPequenoPorte = 6,
 }
 
+/** Motivo da emissão pelo tomador ou intermediário (`cMotivoEmisTI`) — XSD `TSMotivoEmisTI`. */
 export enum MotivoEmissaoTomadorIntermediario {
-  NaoAplicavel = 0,
-  ForcaMaior = 1,
-  PorDeterminacaoLegal = 2,
-  PrestadorNaoEmitiu = 3,
+  ImportacaoServico = 1,
+  /** Obrigado a emitir por legislação municipal. */
+  ObrigacaoLegislacaoMunicipal = 2,
+  /** O prestador se recusou a emitir. */
+  RecusaDoPrestador = 3,
+  /** Rejeitou a NFS-e emitida pelo prestador (informe `chaveNfseRejeitada`). */
+  RejeicaoDaNfse = 4,
 }
 
+/** Motivo da substituição de NFS-e (`subst/cMotivo` e evento 105102) — XSD `TSCodJustSubst`. */
+export enum MotivoSubstituicao {
+  DesenquadramentoSimplesNacional = '01',
+  EnquadramentoSimplesNacional = '02',
+  InclusaoRetroativaImunidadeIsencao = '03',
+  ExclusaoRetroativaImunidadeIsencao = '04',
+  RejeicaoTomadorOuIntermediario = '05',
+  Outros = '99',
+}
+
+/** Tipo de ajuste da base de cálculo (`tpAjusteBC`) — XSD `TSRTCTpAjusteBC`. */
+export enum TipoAjusteBC {
+  Materiais = '2',
+  RepasseConsorciado = '5',
+  RepassePlanoSaude = '6',
+  Servicos = '7',
+  SubempreitadaMaoDeObra = '8',
+  ProfissionalParceiro = '9',
+  /** Exige `xTpAjusteBC`. */
+  OutrasDeducoesIssqn = '99',
+  RepasseIntermediacaoImoveis = '101',
+  RepasseAgenciaTurismo = '102',
+  ReembolsoPublicidadeProducaoExterna = '103',
+  ReembolsoPublicidadeMidia = '104',
+  GlosaServicosSaude = '105',
+  /** Exige `xTpAjusteBC`. */
+  OutrosReembolsos = '199',
+}
+
+/** Documento a que se refere `chaveDFe` (`tipoChaveDFe`) — XSD `TSRTCTipoChaveDFe`. */
+export enum TipoChaveDFe {
+  NFSe = '1',
+  NFe = '2',
+  CTe = '3',
+  /** Exige `xTipoChaveDFe`. */
+  Outro = '9',
+}
+
+/** Parcela fora da base de IBS/CBS na locação de imóvel (`tpAjusteBCLocImoveis`). */
+export enum TipoAjusteBCLocacaoImovel {
+  Tributos = '01',
+  Emolumento = '02',
+  Condominio = '03',
+  RedutorSocial = '04',
+  /** Exige `xTpAjusteBCLocImoveis`. */
+  Outras = '99',
+}
+
+/** Tipo de cobrança condominial (`tpCobranca`) — XSD `TSRTCTpCobranca`. */
+export enum TipoCobrancaCondominio {
+  CondominioOrdinario = '01',
+  CondominioPrivativo = '02',
+  FundoPromocaoPropaganda = '03',
+  ImpostosTaxas = '04',
+  FundoReserva = '05',
+  Outra = '99',
+}
+
+/** Tipo de desconto condominial (`tpDesconto`) — XSD `TSRTCTpDesconto`. */
+export enum TipoDescontoCondominio {
+  Incondicionado = '1',
+  Condicionado = '2',
+}
+
+/** Ambiente gerador da NFS-e (`ambGer`) — XSD `TSAmbGeradorNFSe`. */
 export enum AmbienteGerador {
-  NacionalSefinNacional = 1,
-  MunicipalSefimMunicipal = 2,
+  Prefeitura = 1,
+  SistemaNacional = 2,
 }
 
 export enum IndicadorTotalTributos {
@@ -211,6 +300,17 @@ export enum MotivoEventoCancelamento {
   Outros             = 9,
 }
 
+/** Motivo da rejeição na manifestação (eventos 202205, 203206 e 204207) — XSD `TSCodMotivoRejeicao`. */
+export enum MotivoRejeicaoNfse {
+  Duplicidade = 1,
+  JaEmitidaPeloTomador = 2,
+  FatoGeradorNaoOcorreu = 3,
+  ErroResponsabilidadeTributaria = 4,
+  /** Erro no valor do serviço, nas deduções, no serviço prestado ou na data do fato gerador. */
+  ErroValorOuServico = 5,
+  Outros = 9,
+}
+
 /**
  * Atalho semântico — subconjunto de `TipoEvento` para cancelamentos
  * iniciados diretamente pelo contribuinte.
@@ -243,8 +343,10 @@ export enum ModoPrestacaoComExt {
   Desconhecido = '0',
   Transfronteirico = '1',
   ConsumoNoBrasil = '2',
-  PresencaComercialExterior = '3',
-  MovimentoTemporarioPessoasFisicas = '4',
+  // A v1.02 removeu "Presença Comercial no Exterior" e renumerou o 3 e o 4.
+  MovimentoTemporarioPessoasFisicas = '3',
+  ConsumoNoExterior = '4',
+  ConsumoConcomitanteBrasilExterior = '5',
 }
 
 /**
@@ -375,14 +477,14 @@ export enum DanfePreviewFormat {
 // Também STRING enums: `CST` e `cClassTrib` têm zeros à esquerda (`'000'`,
 // `'000001'`) que um enum numérico do TS destruiria. Fontes: tabelas oficiais
 // do Portal Nacional (Anexo VIII — correlação item LC 116/2003 × NBS × indOp ×
-// cClassTrib) e tiposSimples_v1.01.xsd.
+// cClassTrib) e tiposSimples_v1.02.xsd.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * Finalidade da emissão da NFS-e (`finNFSe`) — XSD `TSRTCFinNFSe`.
  */
 export enum FinalidadeNFSe {
-  /** NFS-e regular (único valor aceito hoje pelo XSD v1.01). */
+  /** NFS-e regular (único valor aceito hoje pelo XSD v1.02). */
   Normal = '0',
 }
 
@@ -394,8 +496,8 @@ export enum IndicadorDestinatario {
   TomadorEhDestinatario = '0',
   /**
    * `1` — tomador = adquirente ≠ destinatário: outra pessoa física/jurídica (ou
-   * equiparada), ou estabelecimento diferente do indicado como tomador. Exige o
-   * grupo `dest`, **ainda não implementado neste builder**.
+   * equiparada), ou estabelecimento diferente do indicado como tomador. Exige
+   * `destinatario`.
    */
   DestinatarioDiferente = '1',
 }
@@ -430,9 +532,6 @@ export enum TipoOperacaoEnteGov {
 /**
  * Tipo de ente governamental (`tpEnteGov`) — XSD `TSRTCTpEnteGov`.
  * Vale para a administração pública direta e suas autarquias e fundações.
- *
- * O campo `tpEnteGov` **ainda não é emitido** pelo builder — o enum existe para
- * quando for.
  */
 export enum TipoEnteGovernamental {
   Uniao = '1',

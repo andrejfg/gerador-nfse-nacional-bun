@@ -1,6 +1,6 @@
 /**
- * Schema Zod do DPS — baseado no XSD v1.01 da NFS-e Nacional
- * https://www.notacontrol.com.br/download/nfse/schema_v101.xsd
+ * Schema Zod do DPS — baseado no XSD v1.02 da NFS-e Nacional (NT 009)
+ * https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica
  *
  * Cada campo inclui mensagem de erro em português descrevendo o motivo da falha.
  * Compatível com Zod v4.
@@ -32,15 +32,27 @@ import {
   MovimentacaoTemporariaBens,
   EnvioMDIC,
   MotivoNaoNif,
+  TipoRetencaoPisCofins,
+  MotivoEmissaoTomadorIntermediario,
+  MotivoSubstituicao,
+  TipoAjusteBC,
+  TipoAjusteBCLocacaoImovel,
+  TipoChaveDFe,
+  TipoCobrancaCondominio,
+  TipoDescontoCondominio,
+  TipoEnteGovernamental,
 } from '../types/enums.js'
 
 // ---------------------------------------------------------------------------
 // Padrões de regex do XSD
 // ---------------------------------------------------------------------------
 
-const RE_ID_DPS = /^DPS[0-9]{42}$/
+// TSIdDPS v1.02: inscrição alfanumérica só quando o tipo é CNPJ (2).
+const RE_ID_DPS = /^DPS[0-9]{7}(1[0-9]{14}|2[0-9A-Z]{14})[0-9]{20}$/
 const RE_NUM_DPS = /^[1-9][0-9]{0,14}$/
-const RE_SERIE_DPS = /^0{0,4}\d{1,5}$/
+const RE_SERIE_DPS = /^([0-9]{1,4}|[0-8][0-9]{4})$/
+// TSChaveNFSe v1.02: CNPJ e código aleatório (4) alfanuméricos.
+const RE_CHAVE_NFSE = /^[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]$/
 
 // CNPJ alfanumérico (IN RFB 2.229/2024): 12 posições alfanuméricas + 2 dígitos verificadores.
 const RE_CNPJ_ALFANUM = /^[0-9A-Z]{12}[0-9]{2}$/
@@ -50,6 +62,7 @@ const RE_COD_MUN = /^[0-9]{7}$/
 const RE_COD_TRIB_NAC = /^[0-9]{6}$/
 const RE_FONE = /^[0-9]{6,20}$/
 const RE_COD_PAIS_ISO = /^[A-Z]{2}$/
+const RE_CST_PIS_COFINS = /^(0[0-9]|49|5[0-6]|6[0-7]|7[0-5]|98|99)$/
 const RE_IBSCBS_IND_OP = /^[0-9]{6}$/
 const RE_IBSCBS_CST = /^[0-9]{3}$/
 const RE_IBSCBS_CLASS_TRIB = /^[0-9]{6}$/
@@ -68,7 +81,7 @@ const RE_DATETIME_UTC =
 
 export const IdDPSSchema = z
   .string()
-  .regex(RE_ID_DPS, 'Id do DPS inválido — formato: "DPS" + 7 dígitos município + 1 tipo inscrição + 14 CNPJ/CPF + 5 série + 15 número = 45 chars (TSIdDPS: DPS[0-9]{42})')
+  .regex(RE_ID_DPS, 'Id do DPS inválido — formato: "DPS" + 7 dígitos município + 1 tipo inscrição + 14 CNPJ/CPF + 5 série + 15 número = 45 chars (TSIdDPS v1.02)')
 
 export const NumeroDpsSchema = z
   .string()
@@ -76,16 +89,14 @@ export const NumeroDpsSchema = z
 
 export const SerieDpsSchema = z
   .string()
-  .regex(RE_SERIE_DPS, 'Série do DPS inválida — até 5 dígitos com zeros à esquerda opcionais (TSSerieDPS: 0{0,4}\\d{1,5})')
+  .regex(RE_SERIE_DPS, 'Série do DPS inválida — até 4 dígitos, ou 5 dígitos começando de 0 a 8 (TSSerieDPS v1.02)')
 
 /**
  * CNPJ — 14 posições, com dígitos verificadores conferidos.
  *
  * Aceita também o **CNPJ alfanumérico** (IN RFB 2.229/2024): 12 posições
- * alfanuméricas + 2 dígitos verificadores. ⚠️ O XSD v1.01 ainda restringe
- * `TSCNPJ` a `[0-9]{14}`, então um CNPJ alfanumérico é legalmente válido e
- * recusado pelo schema vigente da SEFIN — o SDK aceita para não bloquear
- * documento legítimo, mas a rejeição virá da API até a SEFIN atualizar o XSD.
+ * alfanuméricas + 2 dígitos verificadores. O XSD v1.02 já aceita
+ * (`TSCNPJ = [0-9A-Z]{14}`).
  */
 export const CnpjSchema = z
   .string()
@@ -111,6 +122,17 @@ export const CodTribNacSchema = z
     message: 'Código de tributação nacional (cServTribNac) deve ter 6 dígitos após remover pontos/traços (ex: "100102" ou "10.01.02")',
   })
 
+const ChaveNfseSchema = z.string().regex(RE_CHAVE_NFSE, 'Chave de NFS-e inválida — 50 posições (TSChaveNFSe v1.02)')
+
+/** Texto não vazio com limite de tamanho. */
+const texto = (max: number, min = 1) => z.string().min(min).max(max)
+/** Valor monetário não negativo (TSDec15V2). */
+const valor = z.number().nonnegative()
+/** Percentual como no XML: 40 = 40% (TSDec3V2). */
+const percentual = z.number().min(0).max(100)
+/** Quantos dos campos foram preenchidos, para conferir os `<xs:choice>`. */
+const preenchidos = (...v: unknown[]) => v.filter(x => x !== undefined && x !== '').length
+
 /** A regex garante o formato; esta função garante que a data existe no calendário. */
 function isDataReal(value: string): boolean {
   const [ano, mes, dia] = value.split('-').map(Number) as [number, number, number]
@@ -122,6 +144,9 @@ export const DataCompetenciaSchema = z
   .string()
   .regex(RE_DATA, 'Data de competência inválida — use formato YYYY-MM-DD (ex: "2024-03-15")')
   .refine(isDataReal, 'Data de competência inexistente no calendário (ex: 2025-02-30)')
+
+/** Data simples (TSData) fora da competência. */
+const DataSchema = z.string().regex(RE_DATA, 'Data inválida — use YYYY-MM-DD').refine(isDataReal, 'Data inexistente no calendário')
 
 export const DhEmissaoSchema = z
   .string()
@@ -272,48 +297,38 @@ export const PrestadorSchema = z
 // ---------------------------------------------------------------------------
 
 // TCInfoPessoa: xNome é obrigatório (sem minOccurs=0 no XSD) e deve ter de 1 a 300 caracteres.
-export const TomadorSchema = z
-  .object({
-    cnpj: CnpjSchema.optional(),
-    cpf: CpfSchema.optional(),
-    nif: z.string().max(TS_NIF_MAX, `NIF deve ter no máximo ${TS_NIF_MAX} caracteres`).optional(),
-    codigoNaoNif: z.enum(MotivoNaoNif, { error: 'codigoNaoNif inválido (ver MotivoNaoNif)' }).optional(),
-    inscricaoMunicipal: z
-      .string()
-      .max(TS_INSC_MUN_MAX, `Inscrição municipal deve ter no máximo ${TS_INSC_MUN_MAX} caracteres`)
-      .optional(),
-    nome: z
-      .string()
-      .min(1, 'Tomador.nome (xNome) é obrigatório')
-      .max(TS_NOME_RAZAO_SOCIAL_MAX, `Tomador.nome (xNome) deve ter no máximo ${TS_NOME_RAZAO_SOCIAL_MAX} caracteres`),
-    endereco: EnderecoSchema.optional(),
-    telefone: z.string().regex(RE_FONE, 'Telefone deve ter entre 6 e 20 dígitos').optional(),
-    email: z.string().max(TS_EMAIL_MAX, `E-mail deve ter no máximo ${TS_EMAIL_MAX} caracteres`).optional(),
-  })
-  .refine(t => contarIdentificadores(t) === 1, {
-    message: `Tomador ${MSG_IDENTIFICADOR_UNICO}`,
-    path: ['cnpj'],
-  })
+function pessoaSchema(papel: string) {
+  return z
+    .object({
+      cnpj: CnpjSchema.optional(),
+      cpf: CpfSchema.optional(),
+      nif: z.string().max(TS_NIF_MAX, `NIF deve ter no máximo ${TS_NIF_MAX} caracteres`).optional(),
+      codigoNaoNif: z.enum(MotivoNaoNif, { error: 'codigoNaoNif inválido (ver MotivoNaoNif)' }).optional(),
+      caepf: z.string().regex(/^[0-9]{14}$/, 'CAEPF deve ter 14 dígitos').optional(),
+      inscricaoMunicipal: z
+        .string()
+        .max(TS_INSC_MUN_MAX, `Inscrição municipal deve ter no máximo ${TS_INSC_MUN_MAX} caracteres`)
+        .optional(),
+      nome: z
+        .string()
+        .min(1, `${papel}.nome (xNome) é obrigatório`)
+        .max(TS_NOME_RAZAO_SOCIAL_MAX, `${papel}.nome (xNome) deve ter no máximo ${TS_NOME_RAZAO_SOCIAL_MAX} caracteres`),
+      endereco: EnderecoSchema.optional(),
+      telefone: z.string().regex(RE_FONE, 'Telefone deve ter entre 6 e 20 dígitos').optional(),
+      email: z.string().max(TS_EMAIL_MAX, `E-mail deve ter no máximo ${TS_EMAIL_MAX} caracteres`).optional(),
+    })
+    .refine(p => contarIdentificadores(p) === 1, {
+      message: `${papel} ${MSG_IDENTIFICADOR_UNICO}`,
+      path: ['cnpj'],
+    })
+}
 
-export const IntermediarioSchema = z
-  .object({
-    cnpj: CnpjSchema.optional(),
-    cpf: CpfSchema.optional(),
-    nif: z.string().max(TS_NIF_MAX, `NIF deve ter no máximo ${TS_NIF_MAX} caracteres`).optional(),
-    codigoNaoNif: z.enum(MotivoNaoNif, { error: 'codigoNaoNif inválido (ver MotivoNaoNif)' }).optional(),
-    inscricaoMunicipal: z
-      .string()
-      .max(TS_INSC_MUN_MAX, `Inscrição municipal deve ter no máximo ${TS_INSC_MUN_MAX} caracteres`)
-      .optional(),
-    nome: z
-      .string()
-      .min(1, 'Intermediario.nome (xNome) é obrigatório')
-      .max(TS_NOME_RAZAO_SOCIAL_MAX, `Intermediario.nome (xNome) deve ter no máximo ${TS_NOME_RAZAO_SOCIAL_MAX} caracteres`),
-  })
-  .refine(i => contarIdentificadores(i) === 1, {
-    message: `Intermediário ${MSG_IDENTIFICADOR_UNICO}`,
-    path: ['cnpj'],
-  })
+export const TomadorSchema = pessoaSchema('Tomador')
+export const IntermediarioSchema = pessoaSchema('Intermediário')
+/** `TCRTCInfoDest`: como a pessoa, mas sem CAEPF nem IM e com xNome até 150. */
+export const DestinatarioSchema = pessoaSchema('Destinatário')
+  .refine(d => !d.caepf && !d.inscricaoMunicipal, 'destinatario não aceita caepf nem inscricaoMunicipal (XSD TCRTCInfoDest)')
+  .refine(d => d.nome.length <= 150, { message: 'Destinatário.nome (xNome) deve ter no máximo 150 caracteres', path: ['nome'] })
 
 // ---------------------------------------------------------------------------
 // Serviço (TCCServ / TCServ)
@@ -335,7 +350,7 @@ export const CodigoServicoSchema = z.object({
       message: 'Código NBS (cNBSPrinc) deve ter 9 dígitos após remover pontos (ex: "109052100" ou "1.0905.21.00")',
     })
     .optional(),
-  cIntContrib: z.string().optional(),
+  cIntContrib: z.string().regex(/^[a-zA-Z0-9]{1,20}$/, 'cIntContrib deve ter de 1 a 20 letras ou números').optional(),
 })
 
 /**
@@ -358,7 +373,7 @@ const EnderecoAtvEventoSchema = z
     xBairro: z.string().min(1).max(TS_BAIRRO_MAX),
   })
   .refine(e => Boolean(e.cep) !== Boolean(e.exterior), {
-    message: 'atvEvento.endereco deve ter exatamente um entre cep e exterior (XSD TCEnderecoSimples: choice CEP|endExt)',
+    message: 'endereco do evento ou da obra deve ter exatamente um entre cep e exterior (XSD: choice CEP|endExt)',
     path: ['cep'],
   })
 
@@ -368,6 +383,7 @@ export const AtvEventoSchema = z
     xNome: z.string().min(1, 'atvEvento.xNome é obrigatório').max(TS_DESC_255_MAX, `atvEvento.xNome deve ter no máximo ${TS_DESC_255_MAX} caracteres`),
     dtIni: z.string().regex(RE_DATA, 'atvEvento.dtIni inválida — use YYYY-MM-DD'),
     dtFim: z.string().regex(RE_DATA, 'atvEvento.dtFim inválida — use YYYY-MM-DD'),
+    cMun: CodMunIBGESchema.optional(),
     idAtvEvt: z.string().max(TS_IDE_EVENTO_MAX, `atvEvento.idAtvEvt deve ter no máximo ${TS_IDE_EVENTO_MAX} caracteres`).optional(),
     endereco: EnderecoAtvEventoSchema.optional(),
   })
@@ -384,10 +400,10 @@ export const ServicoSchema = z.object({
   localPrestacao: z
     .object({
       cLocPrestacao: CodMunIBGESchema.optional(),
-      cPaisPrestacao: z.string().optional(),
+      cPaisPrestacao: z.string().regex(RE_COD_PAIS_ISO, 'cPaisPrestacao deve ser o código ISO de 2 letras maiúsculas (ex: "PT")').optional(),
     })
-    .refine(v => v.cLocPrestacao || v.cPaisPrestacao, {
-      message: 'localPrestacao deve ter cLocPrestacao (código IBGE do município) ou cPaisPrestacao (código ISO do país)',
+    .refine(v => preenchidos(v.cLocPrestacao, v.cPaisPrestacao) === 1, {
+      message: 'localPrestacao deve ter exatamente um: cLocPrestacao (código IBGE do município) ou cPaisPrestacao (código ISO do país)',
     }),
   codigoServico: CodigoServicoSchema,
   xDescServ: z
@@ -399,31 +415,37 @@ export const ServicoSchema = z.object({
       mdPrestacao: z.enum(ModoPrestacaoComExt, { error: 'comercioExterior.mdPrestacao inválido (ver ModoPrestacaoComExt)' }),
       vincPrest: z.enum(VinculoPrestacao, { error: 'comercioExterior.vincPrest inválido (ver VinculoPrestacao)' }),
       tpMoeda: z.string().regex(/^[0-9]{3}$/, 'comercioExterior.tpMoeda deve ter 3 dígitos (tabela de moedas do BACEN)'),
-      vServMoeda: z.number().positive('comercioExterior.vServMoeda deve ser positivo'),
-      mecAFComexP: z.enum(MecAFComexPrestador, { error: 'comercioExterior.mecAFComexP inválido (ver MecAFComexPrestador)' }).optional(),
-      mecAFComexT: z.enum(MecAFComexTomador, { error: 'comercioExterior.mecAFComexT inválido (ver MecAFComexTomador)' }).optional(),
-      movTempBens: z.enum(MovimentacaoTemporariaBens, { error: 'comercioExterior.movTempBens inválido (ver MovimentacaoTemporariaBens)' }).optional(),
-      mdic: z.enum(EnvioMDIC, { error: 'comercioExterior.mdic inválido (ver EnvioMDIC)' }).optional(),
+      nFatura: z.string().regex(/^[0-9]{1,20}$/, 'comercioExterior.nFatura deve ter de 1 a 20 dígitos').optional(),
+      vFatura: z.number().positive('comercioExterior.vFatura deve ser positivo').optional(),
+      mecAFComexP: z.enum(MecAFComexPrestador, { error: 'comercioExterior.mecAFComexP inválido (ver MecAFComexPrestador)' }),
+      mecAFComexT: z.enum(MecAFComexTomador, { error: 'comercioExterior.mecAFComexT inválido (ver MecAFComexTomador)' }),
+      movTempBens: z.enum(MovimentacaoTemporariaBens, { error: 'comercioExterior.movTempBens inválido (ver MovimentacaoTemporariaBens)' }),
+      nDUIMP: z.string().length(15, 'comercioExterior.nDUIMP deve ter 15 posições').optional(),
+      nDUE: z.string().length(14, 'comercioExterior.nDUE deve ter 14 posições').optional(),
+      mdic: z.enum(EnvioMDIC, { error: 'comercioExterior.mdic inválido (ver EnvioMDIC)' }),
+      nContCambio: z.string().regex(/^[0-9]{1,20}$/, 'comercioExterior.nContCambio deve ter de 1 a 20 dígitos').optional(),
     })
     .optional(),
   obra: z
     .object({
-      inscImobFisc: z.string().optional(),
-      cObra: z.string().optional(),
+      inscImobFisc: texto(30).optional(),
+      cObra: texto(30).optional(),
+      cCIB: z.string().length(8, 'servico.obra.cCIB deve ter 8 posições').optional(),
+      endereco: EnderecoAtvEventoSchema.optional(),
     })
-    // TCInfoObra: inscImobFisc? seguido de choice(cObra|cCIB|end). Um objeto
-    // vazio satisfazia a Regra 260 no validador mas não emitia <obra> nenhum.
-    .refine(o => Boolean(o.inscImobFisc || o.cObra), {
-      message: 'servico.obra precisa de inscImobFisc ou cObra — um objeto vazio não emite o grupo <obra>',
+    // TCInfoObra: inscImobFisc? seguido de choice(cObra | cCIB | end) obrigatório.
+    .refine(o => preenchidos(o.cObra, o.cCIB, o.endereco) === 1, {
+      message: 'servico.obra deve ter exatamente um: cObra, cCIB ou endereco (XSD TCInfoObra)',
       path: ['cObra'],
     })
     .optional(),
   atvEvento: AtvEventoSchema.optional(),
   informacaoComplemento: z
     .object({
-      idDocTec: z.string().optional(),
-      docRef: z.string().optional(),
-      xPed: z.string().optional(),
+      idDocTec: texto(40).optional(),
+      docRef: texto(TS_DESC_255_MAX).optional(),
+      xPed: texto(60).optional(),
+      gItemPed: z.object({ xItemPed: z.array(texto(60)).min(1).max(99) }).optional(),
       xInfComp: z
         .string()
         .max(TS_DESC_INF_COMPL_MAX, `informacaoComplemento.xInfComp deve ter no máximo ${TS_DESC_INF_COMPL_MAX} caracteres`)
@@ -436,7 +458,43 @@ export const ServicoSchema = z.object({
 // Valores
 // ---------------------------------------------------------------------------
 
+/** `TCDocAjusteBC` */
+const DocumentoAjusteBCSchema = z
+  .object({
+    tpAjusteBC: z.enum(TipoAjusteBC, { error: 'tpAjusteBC inválido (ver TipoAjusteBC)' }),
+    xTpAjusteBC: texto(150).optional(),
+    vTotDoc: valor,
+    vAjusteAplic: valor,
+    dtEmiDoc: DataSchema.optional(),
+    dtCompDoc: DataSchema.optional(),
+    dFeNacional: z
+      .object({
+        tipoChaveDFe: z.enum(TipoChaveDFe, { error: 'tipoChaveDFe inválido (ver TipoChaveDFe)' }),
+        xTipoChaveDFe: texto(255).optional(),
+        chaveDFe: texto(50),
+      })
+      .refine(d => d.tipoChaveDFe !== TipoChaveDFe.Outro || d.xTipoChaveDFe, 'xTipoChaveDFe é obrigatório quando tipoChaveDFe = 9 (Outro)')
+      .optional(),
+    docFiscalOutro: z.object({ cMunDocFiscal: CodMunIBGESchema, nDocFiscal: texto(255), xDocFiscal: texto(255) }).optional(),
+    docOutro: z.object({ nDoc: texto(255), xDoc: texto(255) }).optional(),
+    fornec: pessoaSchema('Fornecedor').optional(),
+  })
+  .refine(d => preenchidos(d.dFeNacional, d.docFiscalOutro, d.docOutro) === 1,
+    'docAjusteBC deve ter exatamente um: dFeNacional, docFiscalOutro ou docOutro (XSD TCDocAjusteBC)')
+  .refine(d => d.vAjusteAplic <= d.vTotDoc, 'docAjusteBC.vAjusteAplic não pode passar de vTotDoc')
+  .refine(d => (d.tpAjusteBC !== TipoAjusteBC.OutrasDeducoesIssqn && d.tpAjusteBC !== TipoAjusteBC.OutrosReembolsos) || d.xTpAjusteBC,
+    'docAjusteBC.xTpAjusteBC é obrigatório nos tipos 99 e 199')
+
 export const ValoresSchema = z.object({
+  vAjusteBC: z
+    .object({
+      pAjusteBCISSQN: percentual.optional(),
+      vAjusteBCISSQN: valor.optional(),
+      documentos: z.object({ docAjusteBC: z.array(DocumentoAjusteBCSchema).min(1).max(1000) }).optional(),
+      vAjusteBCIBSCBSComExt: z.number().optional(),
+    })
+    .refine(a => preenchidos(a.pAjusteBCISSQN, a.vAjusteBCISSQN) <= 1, 'vAjusteBC aceita só um: pAjusteBCISSQN ou vAjusteBCISSQN (XSD TCInfoAjusteBC)')
+    .optional(),
   vServico: z
     .number()
     .positive('Valor do serviço (valores.vServico) deve ser positivo'),
@@ -468,6 +526,10 @@ export const TributacaoSchema = z
         aliquota: z.number().min(0).max(1, { error: 'Alíquota ISSQN deve ser decimal entre 0 e 1 (ex: 0.05 = 5%)' }).optional(),
         // TSTipoRetISSQN: 1=Não retido, 2=Retido pelo Tomador, 3=Retido pelo Intermediário
         tipoRetencaoIssqn: z.number().int().min(1).max(3).optional(),
+        paisResultado: z
+          .string()
+          .regex(RE_COD_PAIS_ISO, 'issqn.paisResultado deve ser o código ISO de 2 letras maiúsculas (ex: "PT")')
+          .optional(),
         // TSTipoImunidadeISSQN: 0..5
         tipoImunidade: z
           .number()
@@ -477,7 +539,15 @@ export const TributacaoSchema = z
           .optional(),
         // TSOpExigSuspensa: 1=Judicial, 2=Administrativo
         tipoSuspensao: z.number().int().min(1).max(2).optional(),
-        numeroProcessoSuspensao: z.string().optional(),
+        numeroProcessoSuspensao: z.string().regex(/^[0-9]{30}$/, 'numeroProcessoSuspensao deve ter 30 dígitos (TSNumProcExigSuspensa)').optional(),
+        beneficioMunicipal: z
+          .object({
+            nBM: z.string().regex(/^[0-9]{14}$/, 'beneficioMunicipal.nBM deve ter 14 dígitos'),
+            vRedBCBM: valor.optional(),
+            pRedBCBM: percentual.optional(),
+          })
+          .refine(b => preenchidos(b.vRedBCBM, b.pRedBCBM) <= 1, 'beneficioMunicipal aceita só um: vRedBCBM ou pRedBCBM (XSD TCBeneficioMunicipal)')
+          .optional(),
         exigibilidadeISS: z.number().optional(),
         cMunFG: CodMunIBGESchema.optional(),
       })
@@ -491,9 +561,10 @@ export const TributacaoSchema = z
       .optional(),
     federal: z
       .object({
+        valorRetidoCp: z.number().optional(),
         valorRetidoIrrf: z.number().optional(),
         valorRetidoCsll: z.number().optional(),
-        cstPisCofins: z.string().optional(),
+        cstPisCofins: z.string().regex(RE_CST_PIS_COFINS, 'cstPisCofins inválido (tabela de CST do PIS/COFINS, TSTipoCST)').optional(),
         baseCalculoPisCofins: z.number().optional(),
         // Decimais, como a alíquota do ISS: o builder multiplica por 100 ao
         // emitir (0.0065 → <pAliqPis>0.65</pAliqPis>). Sem o teto, passar 5
@@ -502,7 +573,7 @@ export const TributacaoSchema = z
         aliquotaCofins: z.number().min(0).max(1, { error: 'aliquotaCofins deve ser decimal entre 0 e 1 (ex: 0.03 = 3%)' }).optional(),
         valorPis: z.number().optional(),
         valorCofins: z.number().optional(),
-        tipoRetencaoPisCofins: z.number().optional(),
+        tipoRetencaoPisCofins: z.enum(TipoRetencaoPisCofins, { error: 'tipoRetencaoPisCofins inválido: 0..9 (ver TipoRetencaoPisCofins)' }).optional(),
       })
       .optional(),
     percentualTotalTributosSN: z.number().optional(),
@@ -517,39 +588,136 @@ export const TributacaoSchema = z
   .optional()
 
 // ---------------------------------------------------------------------------
-// IBSCBS — obrigatório na DPS v1.01
+// IBSCBS — opcional na DPS v1.02 (finNFSe e indDest foram para o infDPS)
 // ---------------------------------------------------------------------------
 
-export const IbsCbsSchema = z.object({
-  finNFSe: z.literal('0', {
-    error: 'ibsCbs.finNFSe deve ser "0" (NFS-e regular)',
-  }),
-  cIndOp: z.string().regex(RE_IBSCBS_IND_OP, {
-    message: 'ibsCbs.cIndOp deve ter 6 dígitos numéricos (código indicador de operação — consulte tabela oficial)',
-  }),
-  indDest: z.enum(['0', '1'], {
-    error: 'ibsCbs.indDest deve ser "0" (destinatário = tomador) ou "1" (destinatário ≠ tomador)',
-  }),
-  indFinal: z.enum(['0', '1'], {
-    error: 'ibsCbs.indFinal é obrigatório: "0" (não) ou "1" (uso/consumo pessoal — art. 57)',
-  }),
-  tpOper: z.enum(['1', '2', '3', '4', '5']).optional(),
-  valores: z.object({
-    trib: z.object({
-      gIBSCBS: z.object({
-        CST: z.string().regex(RE_IBSCBS_CST, {
-          message: 'ibsCbs.valores.trib.gIBSCBS.CST deve ter 3 dígitos (Código de Situação Tributária IBS/CBS)',
-        }),
-        cClassTrib: z.string().regex(RE_IBSCBS_CLASS_TRIB, {
-          message: 'ibsCbs.valores.trib.gIBSCBS.cClassTrib deve ter 6 dígitos (Código de Classificação Tributária)',
-        }),
-        cCredPres: z
-          .string()
-          .regex(RE_IBSCBS_CRED_PRES, {
-            message: 'ibsCbs.valores.trib.gIBSCBS.cCredPres deve ter 2 dígitos (Código de Crédito Presumido)',
-          })
+/** `TCRTCInfoImovel` */
+const ImovelSchema = z.object({
+  cMun: CodMunIBGESchema,
+  gLocacao: z
+    .object({
+      pCopropriedade: percentual,
+      vTotOper: valor,
+      vDescIncondTot: valor.optional(),
+      vDescCondTot: valor.optional(),
+      dVencOrig: DataSchema.optional(),
+    })
+    .optional(),
+  gUnidImob: z
+    .array(
+      z
+        .object({
+          inscImobFisc: texto(30).optional(),
+          cCIB: z.string().length(8, 'gUnidImob.cCIB deve ter 8 posições').optional(),
+          end: z
+            .object({
+              CEP: CepSchema,
+              xLgr: texto(TS_LOGRADOURO_MAX),
+              nro: texto(TS_NUMERO_ENDERECO_MAX),
+              xCpl: texto(TS_COMPLEMENTO_ENDERECO_MAX).optional(),
+              xBairro: texto(TS_BAIRRO_MAX).optional(),
+            })
+            .optional(),
+          gAjusteBCLocImoveis: z
+            .array(
+              z
+                .object({
+                  tpAjusteBCLocImoveis: z.enum(TipoAjusteBCLocacaoImovel, { error: 'tpAjusteBCLocImoveis inválido (ver TipoAjusteBCLocacaoImovel)' }),
+                  xTpAjusteBCLocImoveis: texto(150).optional(),
+                  vAjusteBCLocImoveis: valor,
+                })
+                .refine(a => a.tpAjusteBCLocImoveis !== TipoAjusteBCLocacaoImovel.Outras || a.xTpAjusteBCLocImoveis,
+                  'xTpAjusteBCLocImoveis é obrigatório no tipo 99'),
+            )
+            .min(1)
+            .max(10)
+            .optional(),
+        })
+        .refine(u => preenchidos(u.cCIB, u.end) === 1, 'gUnidImob deve ter exatamente um: cCIB ou end (XSD TCRTCUnidadesImobiliarias)'),
+    )
+    .min(1)
+    .max(99)
+    .optional(),
+})
+
+/** `TCRTCInfoCondominios` */
+const CondominioSchema = z.object({
+  dVencOrig: DataSchema,
+  gCobranca: z
+    .array(
+      z.object({
+        tpCobranca: z.enum(TipoCobrancaCondominio, { error: 'tpCobranca inválido (ver TipoCobrancaCondominio)' }),
+        xTpCobranca: texto(150).optional(),
+        vCobranca: valor,
+        gDetCobranca: z
+          .array(
+            z.object({
+              tpDetCobranca: z.string().regex(/^(0(0[1-9]|[12][0-9]|3[0-6])|999)$/, 'tpDetCobranca deve ser de "001" a "036", ou "999"'),
+              xTpDetCobranca: texto(150).optional(),
+              vDetCobranca: valor,
+            }),
+          )
+          .max(20)
           .optional(),
       }),
+    )
+    .min(1)
+    .max(20),
+  gDesconto: z
+    .array(
+      z.object({
+        tpDesconto: z.enum(TipoDescontoCondominio, { error: 'tpDesconto inválido (ver TipoDescontoCondominio)' }),
+        xTpDesconto: texto(150),
+        vDesconto: valor,
+      }),
+    )
+    .max(10)
+    .optional(),
+})
+
+export const IbsCbsSchema = z.object({
+  cIndOp: z.string().regex(RE_IBSCBS_IND_OP, {
+    message: 'ibsCbs.cIndOp deve ter 6 dígitos numéricos (código indicador de operação — consulte tabela oficial)',
+  }).optional(),
+  indFinal: z.enum(['0', '1'], {
+    error: 'ibsCbs.indFinal deve ser "0" (não) ou "1" (uso/consumo pessoal — art. 57)',
+  }).optional(),
+  tpOper: z.enum(['1', '2', '3', '4', '5']).optional(),
+  gRefNFSe: z.object({ refNFSe: z.array(ChaveNfseSchema).min(1).max(99) }).optional(),
+  tpEnteGov: z.enum(TipoEnteGovernamental, { error: 'tpEnteGov inválido (ver TipoEnteGovernamental)' }).optional(),
+  imovel: ImovelSchema.optional(),
+  bensMoveis: z
+    .array(
+      z.object({
+        cNCMBemMovel: z.string().regex(/^[0-9]{8}$/, 'cNCMBemMovel deve ter 8 dígitos'),
+        xNCMBemMovel: texto(150),
+        qtdNCMBemMovel: z.number().int().min(0).max(999),
+      }),
+    )
+    .max(1000)
+    .optional(),
+  condominios: CondominioSchema.optional(),
+  valores: z.object({
+    trib: z.object({
+      CST: z.string().regex(RE_IBSCBS_CST, {
+        message: 'ibsCbs.valores.trib.CST deve ter 3 dígitos (Código de Situação Tributária IBS/CBS)',
+      }),
+      cClassTrib: z.string().regex(RE_IBSCBS_CLASS_TRIB, {
+        message: 'ibsCbs.valores.trib.cClassTrib deve ter 6 dígitos (Código de Classificação Tributária)',
+      }),
+      cCredPres: z
+        .string()
+        .regex(RE_IBSCBS_CRED_PRES, {
+          message: 'ibsCbs.valores.trib.cCredPres deve ter 2 dígitos (Código de Crédito Presumido)',
+        })
+        .optional(),
+      gTribRegular: z
+        .object({
+          CSTReg: z.string().regex(RE_IBSCBS_CST, 'gTribRegular.CSTReg deve ter 3 dígitos'),
+          cClassTribReg: z.string().regex(RE_IBSCBS_CLASS_TRIB, 'gTribRegular.cClassTribReg deve ter 6 dígitos'),
+        })
+        .optional(),
+      gDif: z.object({ pDifUF: percentual, pDifMun: percentual, pDifCBS: percentual }).optional(),
     }),
   }),
 })
@@ -576,18 +744,29 @@ export const InfDpsSchema = z.object({
     .min(1)
     .max(3, { error: 'tipoEmitente deve ser 1=Prestador, 2=Tomador, 3=Intermediário' }),
   codigoLocalEmissao: CodMunIBGESchema,
-  motivoEmissao: z.number().int().min(1).max(4).optional(),
-  chaveNfseRejeitada: z
-    .string()
-    .regex(/^[0-9]{50}$/, 'Chave NFS-e rejeitada deve ter 50 dígitos')
+  motivoEmissao: z.enum(MotivoEmissaoTomadorIntermediario, { error: 'motivoEmissao inválido (ver MotivoEmissaoTomadorIntermediario)' }).optional(),
+  finNFSe: z.literal('0', { error: 'finNFSe deve ser "0" (NFS-e regular)' }).optional(),
+  chaveNfseRejeitada: ChaveNfseSchema.optional(),
+  substituicao: z
+    .object({
+      chSubstda: ChaveNfseSchema,
+      cMotivo: z.enum(MotivoSubstituicao, { error: 'substituicao.cMotivo inválido (ver MotivoSubstituicao)' }),
+      xMotivo: texto(255, 15).optional(),
+    })
     .optional(),
   prestador: PrestadorSchema,
   tomador: TomadorSchema.optional(),
+  indDest: z.enum(['0', '1'], { error: 'indDest deve ser "0" (destinatário = tomador) ou "1" (outro destinatário)' }).optional(),
+  destinatario: DestinatarioSchema.optional(),
   intermediario: IntermediarioSchema.optional(),
   servico: ServicoSchema,
   valores: ValoresSchema,
   tributacao: TributacaoSchema,
   ibsCbs: IbsCbsSchema.optional(),
+})
+.refine(d => d.indDest === undefined || (d.indDest === '1') === Boolean(d.destinatario), {
+  message: 'indDest = "1" exige destinatario, e destinatario exige indDest "1" (ou omitido)',
+  path: ['destinatario'],
 })
 .refine(
   d => !(d.valores.vReceb !== undefined && d.tipoEmitente !== 3),

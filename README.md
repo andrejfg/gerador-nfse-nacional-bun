@@ -1,128 +1,65 @@
 # nfse-nacional
 
-> SDK TypeScript para emissão de **NFS-e Nacional** via API SEFIN do governo federal.
-> Funciona com **Node.js ≥ 18** e **Bun ≥ 1.0**.
-
-<!--
-Badges — descomente após publicar no npm e configurar CI:
-
-[![npm version](https://img.shields.io/npm/v/nfse-nacional.svg)](https://www.npmjs.com/package/nfse-nacional)
-[![npm downloads](https://img.shields.io/npm/dm/nfse-nacional.svg)](https://www.npmjs.com/package/nfse-nacional)
+[![npm](https://img.shields.io/npm/v/nfse-nacional.svg)](https://www.npmjs.com/package/nfse-nacional)
+[![CI](https://github.com/andrejfg/gerador-nfse-nacional-bun/actions/workflows/ci.yml/badge.svg)](https://github.com/andrejfg/gerador-nfse-nacional-bun/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Build](https://github.com/andrejfg/gerador-nfse-nacional-bun/actions/workflows/ci.yml/badge.svg)](https://github.com/andrejfg/gerador-nfse-nacional-bun/actions)
--->
 
----
-
-## O que é
-
-O **nfse-nacional** é um SDK TypeScript para integração com a [API SEFIN Nacional](https://www.nfse.gov.br/EmissorNacional/Login) — a plataforma do governo federal para emissão de Nota Fiscal de Serviço eletrônica (NFS-e) pelos municípios aderentes ao programa.
-
-Ele cuida de toda a pipeline técnica:
+SDK TypeScript para emitir **NFS-e Nacional** pela API SEFIN do governo federal.
+Monta, valida, assina e envia a DPS, consulta e cancela notas e gera a DANF-Se.
 
 ```
-Seus dados  →  DPS (XML)  →  XMLDSig (RSA-SHA256)  →  GZip+Base64  →  API SEFIN  →  NFS-e
+DpsData → XML da DPS → XMLDSig (RSA-SHA256) → GZip+Base64 → SEFIN → NFS-e → DANF-Se
 ```
 
-E também gera a **DANF-Se** (documento auxiliar da NFS-e) em HTML ou PDF, com suporte a prévia antes da emissão.
+- **Layout 1.02 (NT 009)**, com IBS/CBS da Reforma Tributária.
+- **Validação antes do envio**, com o campo apontado, em vez de `E1235` sem detalhe.
+- **Exportação de serviço**, tomador estrangeiro com ou sem NIF.
+- **Todos os grupos do XSD 1.02**: obra, evento, substituição, destinatário, deduções,
+  benefício municipal, imóveis, condomínio e bens móveis.
+- **DANFSe v2.1** (NT 008) em HTML ou PDF, com prévia antes da emissão.
+- **Node.js ≥ 18** e **Bun ≥ 1.0**, em ESM e CommonJS, com tipos incluídos.
 
----
+> Vindo da 0.x? Veja [Migrando para a 1.0](#migrando-para-a-10): a versão muda o
+> layout enviado e o endpoint de produção.
 
-## Funcionalidades
+## Sumário
 
-| Área | Recurso |
-|---|---|
-| **Emissão** | Monta, valida, assina e envia o DPS à API SEFIN |
-| **Assinatura digital** | XMLDSig RSA-SHA256 com certificado A1 (.pfx / buffer) |
-| **Compressão** | GZip + Base64 (formato obrigatório da API) |
-| **mTLS** | Autenticação mútua com certificado digital |
-| **Validação** | Schema Zod + regras de negócio antes do envio |
-| **Consulta** | NFS-e por chave de acesso, DPS por ID, eventos por tipo |
-| **Cancelamento** | Registro de evento com pré-verificação e erros tipados |
-| **DANF-Se** | Renderiza HTML e gera PDF via Puppeteer |
-| **Preview** | Gera DANF-Se com marca d'água _antes_ da emissão |
-| **Parser XML** | Converte XML da NFS-e em objetos TypeScript |
-| **Utilitários** | Formatação de CPF/CNPJ, geração de IDs, cálculo de tributos |
-
----
-
-## Compatibilidade
-
-| Runtime | Versão mínima | Observações |
-|---|---|---|
-| **Node.js** | 18.0.0 | Testado com 18 LTS e 20 LTS |
-| **Bun** | 1.0.0 | Runtime principal de desenvolvimento |
-
-> A build gerada (`dist/`) usa ESM puro e é compatível com qualquer ambiente que suporte `import`.
-
----
+- [Instalação](#instalação)
+- [Início rápido](#início-rápido)
+- [Consultar e cancelar](#consultar-e-cancelar)
+- [DANF-Se](#danf-se)
+- [IBS/CBS](#ibscbs)
+- [Tomador no exterior](#tomador-no-exterior)
+- [Validação](#validação)
+- [Configuração](#configuração)
+- [Referência da API](#referência-da-api)
+- [Migrando para a 1.0](#migrando-para-a-10)
+- [Exemplos](#exemplos)
+- [Limitações](#limitações)
+- [Desenvolvimento](#desenvolvimento)
 
 ## Instalação
 
 ```bash
-# npm
 npm install nfse-nacional
-
-# yarn
-yarn add nfse-nacional
-
-# pnpm
-pnpm add nfse-nacional
-
-# bun
-bun add nfse-nacional
+# ou: pnpm add nfse-nacional, yarn add nfse-nacional, bun add nfse-nacional
 ```
 
-### Geração de DANF-Se em PDF (opcional)
+O [Puppeteer](https://pptr.dev) é dependência **opcional**, usada só para gerar
+PDF. Se ele não tiver sido instalado, rode `npm install puppeteer`.
 
-A geração de PDF usa [Puppeteer](https://pptr.dev), que é uma dependência **opcional**.
-Instale apenas se precisar de PDF:
-
-```bash
-npm install puppeteer
-# ou
-bun add puppeteer
-```
-
-> Sem Puppeteer, a geração de HTML da DANF-Se funciona normalmente.
-> Apenas a conversão para PDF requer o Chrome headless.
-
----
+Para emitir você precisa de um **certificado digital A1** (`.pfx`) do prestador e
+de um município aderente ao emissor nacional.
 
 ## Início rápido
 
-### 1. Configure o contexto
-
-```typescript
-import { ContribuinteService, TipoAmbiente, type NfseContext } from 'nfse-nacional'
-
-const context: NfseContext = {
-  ambiente: TipoAmbiente.Homologacao,   // ou TipoAmbiente.Producao
-  certificatePath: './certificado.pfx', // caminho para o arquivo .pfx
-  certificatePassword: 'senha_cert',
-  codigoMunicipio: '3106200',           // código IBGE 7 dígitos (município do prestador)
-}
-```
-
-Alternativamente, carregue o certificado em memória (ideal para ambientes serverless):
-
-```typescript
-import { readFile } from 'node:fs/promises'
-
-const context: NfseContext = {
-  ambiente: TipoAmbiente.Homologacao,
-  certificateData: await readFile('./certificado.pfx'),  // ArrayBuffer | Buffer
-  certificatePassword: 'senha_cert',
-  codigoMunicipio: '3106200',
-}
-```
-
-### 2. Monte e emita o DPS
+Emissão em **homologação** (produção restrita, sem valor fiscal). Troque o CNPJ, o
+município e os códigos de serviço pelos seus.
 
 ```typescript
 import {
   ContribuinteService,
-  validateDps,
+  DpsValidationError,
   TipoAmbiente,
   EmitenteDPS,
   TributacaoIssqn,
@@ -134,20 +71,29 @@ import {
   formatDhEmissao,
   formatDataCompetencia,
   type DpsData,
+  type NfseContext,
 } from 'nfse-nacional'
 
+const cnpjPrestador = '12345678000195'
+const codIbge = '3106200' // município do prestador
+const serie = '001'
 const numeroDps = generateNumDps()
-const cnpjPrestador = '00000000000000'   // substitua pelo CNPJ real
-const codIbge = '3106200'               // código IBGE do município
+
+const context: NfseContext = {
+  ambiente: TipoAmbiente.Homologacao,
+  certificatePath: './certificado.pfx',
+  certificatePassword: process.env.CERT_PASSWORD!,
+  codigoMunicipio: codIbge,
+}
 
 const dps: DpsData = {
   infDps: {
-    id: generateDpsId(cnpjPrestador, codIbge, '001', numeroDps),
+    id: generateDpsId(cnpjPrestador, codIbge, serie, numeroDps),
     tipoAmbiente: TipoAmbiente.Homologacao,
-    dataEmissao: formatDhEmissao(new Date(), -3),
+    dataEmissao: formatDhEmissao(),
+    dataCompetencia: formatDataCompetencia(), // YYYY-MM-DD
+    serie,
     numeroDps,
-    serie: '001',
-    dataCompetencia: formatDataCompetencia(),
     tipoEmitente: EmitenteDPS.Prestador,
     codigoLocalEmissao: codIbge,
 
@@ -160,12 +106,12 @@ const dps: DpsData = {
     },
 
     tomador: {
-      cnpj: '11111111111111',
-      nome: 'Empresa Tomadora LTDA',
+      cnpj: '11222333000181',
+      nome: 'Empresa Exemplo LTDA',
       endereco: {
         cMun: '3550308',
         cep: '01310100',
-        xLgr: 'Avenida Paulista',
+        xLgr: 'Rua Teste',
         nro: '1000',
         xBairro: 'Bela Vista',
       },
@@ -174,13 +120,13 @@ const dps: DpsData = {
     servico: {
       localPrestacao: { cLocPrestacao: codIbge },
       codigoServico: {
-        cServTribNac: '010100163',  // cód. tributação nacional
-        cNBSPrinc: '109102000',     // cód. NBS — consulte tabela oficial
+        cServTribNac: '100102', // código de tributação nacional (6 dígitos)
+        cNBSPrinc: '109102000', // NBS (9 dígitos)
       },
-      xDescServ: 'Descrição do serviço prestado.',
+      xDescServ: 'Descrição do serviço prestado',
     },
 
-    valores: { vServico: 1000.00 },
+    valores: { vServico: 1000 },
 
     tributacao: {
       issqn: {
@@ -189,128 +135,212 @@ const dps: DpsData = {
       },
       federal: { cstPisCofins: '00' },
       percentualTotalTributosFederais: 11.33,
-      percentualTotalTributosEstaduais: 0.00,
-      percentualTotalTributosMunicipais: 2.00,
+      percentualTotalTributosEstaduais: 0,
+      percentualTotalTributosMunicipais: 2,
     },
   },
 }
 
-// Valida antes de enviar (opcional — emitir() também valida internamente)
-const validation = validateDps(dps)
-if (!validation.isValid) {
-  console.error(validation.errors)
-  process.exit(1)
-}
-
 const service = new ContribuinteService(context)
-const response = await service.emitir(dps)
 
-console.log('cStat      :', response.cStat)       // '100' = aprovado
-console.log('xMotivo    :', response.xMotivo)
-console.log('chaveAcesso:', response.chaveAcesso)
-console.log('nNFSe      :', response.nfse?.infNfse?.nNFSe)
+try {
+  const nota = await service.emitir(dps)
+  console.log(nota.cStat, nota.xMotivo, nota.chaveAcesso)
+} catch (err) {
+  if (err instanceof DpsValidationError) console.error(err.errors) // nada foi enviado
+  else throw err
+}
 ```
 
----
+O certificado também pode vir da memória, o que ajuda em ambientes serverless:
 
-## Cancelamento de NFS-e
+```typescript
+const context: NfseContext = {
+  ambiente: TipoAmbiente.Homologacao,
+  certificateData: await readFile('./certificado.pfx'), // Buffer ou ArrayBuffer
+  certificatePassword: process.env.CERT_PASSWORD!,
+}
+```
+
+## Consultar e cancelar
 
 ```typescript
 import {
-  ContribuinteService,
   TipoEvento,
   MotivoEventoCancelamento,
   NfseNaoEncontradaError,
   NfseJaCanceladaError,
 } from 'nfse-nacional'
 
-const service = new ContribuinteService(context)
+const consulta = await service.consultar(chaveAcesso)
 
 try {
-  const resultado = await service.cancelar({
-    chNFSe: '<chave-de-acesso-50-digitos>',  // chave de acesso (50 dígitos)
+  await service.cancelar({
+    chNFSe: chaveAcesso, // 50 posições
     tipoEvento: TipoEvento.Cancelamento,
     tipoAmbiente: TipoAmbiente.Homologacao,
     cnpjAutor: cnpjPrestador,
     cMotivo: MotivoEventoCancelamento.ErroNaEmissao,
-    xMotivo: 'Nota emitida para fins de teste.',
+    xMotivo: 'Descrição do motivo do cancelamento',
   })
-
-  console.log('cStat  :', resultado.cStat)
-  console.log('xMotivo:', resultado.xMotivo)
-
 } catch (err) {
-  if (err instanceof NfseNaoEncontradaError) {
-    // Nota não existe na SEFIN — cancelamento abortado pelo SDK
-    console.error('NFS-e nao encontrada:', err.chaveAcesso)
-  } else if (err instanceof NfseJaCanceladaError) {
-    // API retornou E0840 — nota ja tem cancelamento vinculado
-    console.warn('NFS-e ja esta cancelada:', err.chaveAcesso)
-  } else {
-    throw err
-  }
+  if (err instanceof NfseNaoEncontradaError) console.error('Nota não encontrada')
+  else if (err instanceof NfseJaCanceladaError) console.warn('Nota já cancelada')
+  else throw err
 }
 ```
 
-O método `cancelar` realiza uma **consulta prévia** antes de enviar o evento.
-Se a NFS-e não for encontrada, lança `NfseNaoEncontradaError` sem chamar o endpoint de eventos.
-Se já estiver cancelada (E0840), lança `NfseJaCanceladaError`.
+`cancelar` consulta a nota antes de registrar o evento. Se ela não existir, nada é
+enviado.
 
----
-
-## Geração da DANF-Se
-
-### A partir do XML da NFS-e (retornado pela API)
+Os demais eventos do layout (substituição, análise fiscal, confirmação, rejeição e
+eventos de ofício) usam `registrarEvento`:
 
 ```typescript
-import { DanfeService } from 'nfse-nacional'
-import { writeFileSync } from 'node:fs'
-
-const danfe = new DanfeService()
-
-// PDF
-const result = await danfe.generateFromXml(xmlNfse, {
-  chaveAcesso: response.chaveAcesso,  // necessário quando o XML não contém <chNFSe>
+await service.registrarEvento({
+  chNFSe: chaveAcesso,
+  tipoEvento: TipoEvento.ConfirmacaoTomador,
+  tipoAmbiente: TipoAmbiente.Homologacao,
+  cnpjAutor: cnpjTomador,
 })
-writeFileSync('nota.pdf', result.pdfBytes)
-
-// HTML (sem Puppeteer)
-console.log(result.html)
 ```
 
-### A partir do GZip+Base64 retornado pela API
+## DANF-Se
 
 ```typescript
-const result = await danfe.generateFromGzipB64(response.nfseXmlGZipB64, {
-  chaveAcesso: response.chaveAcesso,
-})
-writeFileSync('nota.pdf', result.pdfBytes)
-```
-
-### Preview antes da emissão (sem certificado, sem API)
-
-Gera uma DANF-Se com **marca d'água "PRÉVIA — SEM VALOR FISCAL"** a partir dos dados
-do DPS, sem necessidade de certificado ou conexão com a API.
-
-```typescript
+import { writeFile } from 'node:fs/promises'
 import { DanfeService, DanfePreviewFormat } from 'nfse-nacional'
 
 const danfe = new DanfeService()
 
-// Preview em HTML (sem Puppeteer)
-const preview = await danfe.previewFromDps(dps.infDps, {
-  format: DanfePreviewFormat.Html,
-})
-writeFileSync('preview.html', preview.html)
+// PDF da nota emitida (requer Puppeteer)
+const { pdfBytes } = await danfe.generateFromXml(xmlNfse, { chaveAcesso })
+await writeFile('nota.pdf', pdfBytes)
 
-// Preview em PDF (requer Puppeteer)
-const preview = await danfe.previewFromDps(dps.infDps, {
-  format: DanfePreviewFormat.Pdf,
-})
-writeFileSync('preview.pdf', preview.pdfBytes!)
+// Prévia antes de emitir: sem certificado, sem rede e com marca d'água
+const previa = await danfe.previewFromDps(dps.infDps, { format: DanfePreviewFormat.Html })
+await writeFile('previa.html', previa.html)
 ```
 
----
+O governo suspendeu a API de PDF em 03/08/2026 (NT 008). Para ter o PDF a partir da
+chave, consulte a nota e gere localmente:
+
+```typescript
+const { nfse } = await service.consultar(chaveAcesso)
+const { pdfBytes } = await danfe.generateFromXml(nfse!.originalXml!, { chaveAcesso })
+```
+
+Para obter **só o HTML** de uma nota emitida, sem Puppeteer:
+
+```typescript
+import { parseNfseXml, renderDanfseHtml } from 'nfse-nacional'
+
+const { html } = await renderDanfseHtml(parseNfseXml(xmlNfse))
+```
+
+O layout é o **DANFSe v2.1** da NT 008. Locação de imóveis ou de bens móveis,
+condomínio e demais códigos 99.02 a 99.05 saem no **DANFSe Especial v1.0**. Para nota cancelada ou substituída, passe
+`isCancelled: true` ou `isSubstituted: true`.
+
+Template próprio, placeholders e marca d'água:
+[docs/danfe-personalizada.md](docs/danfe-personalizada.md).
+
+## IBS/CBS
+
+O bloco é **opcional** no SDK. Você envia só a classificação: alíquotas, base e
+totais são calculados pela SEFIN e voltam no XML da NFS-e.
+
+```typescript
+import { CodigoIndOp, CstIbsCbs, ClassTribIbsCbs, IndicadorConsumidorFinal } from 'nfse-nacional'
+
+dps.infDps.ibsCbs = {
+  indFinal: IndicadorConsumidorFinal.Nao,
+  cIndOp: CodigoIndOp.DemaisServicosAdquirenteNoPais, // 100301
+  valores: {
+    trib: {
+      CST: CstIbsCbs.TributacaoIntegral, // 000
+      cClassTrib: ClassTribIbsCbs.TributacaoIntegral, // 000001
+    },
+  },
+}
+```
+
+O `validateDps` confere o par `CST` × `cClassTrib` contra a tabela oficial. Para
+consultar a correlação do Anexo VIII, use o subpath separado:
+
+```typescript
+import { sugerirIbsCbs } from 'nfse-nacional/tabelas'
+
+sugerirIbsCbs({ cServTribNac: '150101', cNBS: '109052100' })
+// { cIndOp: '100301', cClassTrib: '010002', CST: '010' }
+```
+
+É uma **sugestão para conferência**. A classificação correta da sua atividade é
+decisão fiscal: confirme com a sua contabilidade.
+
+## Tomador no exterior
+
+Use `nif`, ou `codigoNaoNif` quando não houver NIF, com `endereco.exterior` e o
+grupo `servico.comercioExterior`. Objetos completos em:
+
+- [Tomador com NIF](docs/exemplo-dps-exterior.md)
+- [Tomador sem NIF](docs/exemplo-dps-exterior-sem-nif.md)
+
+## Validação
+
+`emitir()` já valida. Para validar sem emitir:
+
+```typescript
+import { validateDps } from 'nfse-nacional'
+
+const { isValid, errors } = validateDps(dps)
+```
+
+São duas camadas: estrutura (derivada do XSD 1.02) e regras de negócio.
+
+| Regra | Detalhe |
+|---|---|
+| Endereço completo ou ausente | endereço parcial é causa comum de `E1235` |
+| Um único identificador por pessoa | CNPJ, CPF, NIF **ou** `codigoNaoNif` |
+| Dígitos verificadores | CPF e CNPJ, inclusive **CNPJ alfanumérico** |
+| Limites de tamanho | nome 300, logradouro 255, bairro 60, descrição 2000 |
+| `CST` × `cClassTrib` | só combinações válidas para NFS-e |
+| Grupos condicionais | `atvEvento` no item 12, `obra` na construção civil |
+
+O SDK valida, mas **não altera** seus dados. Para ajustar texto ao charset e ao
+tamanho aceitos, normalize antes:
+
+```typescript
+import { normalizeTsString, TS_BAIRRO_MAX } from 'nfse-nacional'
+
+normalizeTsString('Łódź', TS_BAIRRO_MAX) // 'Lódz'
+```
+
+## Configuração
+
+| Campo de `NfseContext` | Descrição |
+|---|---|
+| `ambiente` | `TipoAmbiente.Homologacao` ou `TipoAmbiente.Producao` |
+| `certificatePath` ou `certificateData` | `.pfx` em disco ou em memória |
+| `certificatePassword` | senha do certificado |
+| `codigoMunicipio` | código IBGE do prestador (opcional, não altera o endpoint) |
+| `endpoint` | `{ producao, homologacao }`, substitui os endereços padrão |
+| `timeoutMs` | limite de cada requisição em ms (padrão 60000) |
+| `debug` | grava o XML enviado em `debug/` e registra respostas no console |
+
+| Ambiente | Endpoint padrão |
+|---|---|
+| Produção | `https://sefin.nfse.gov.br/v2` |
+| Homologação | `https://sefin.producaorestrita.nfse.gov.br/sefinNacional` |
+
+O certificado do servidor é sempre verificado. Para CA privada ou proxy corporativo,
+use a variável de ambiente `NODE_EXTRA_CA_CERTS`.
+
+> Se `emitir` expirar, a nota **pode ter sido criada**. Consulte com `consultarDps`
+> antes de reenviar, para não emitir em duplicidade.
+
+> `debug: true` grava dados fiscais e pessoais em texto claro. Não use em produção
+> e não versione a pasta `debug/`.
 
 ## Referência da API
 
@@ -318,348 +348,154 @@ writeFileSync('preview.pdf', preview.pdfBytes!)
 
 | Método | Descrição |
 |---|---|
-| `emitir(dps)` | Valida, assina e envia o DPS à API SEFIN. Retorna `EmissaoNfseResponse`. |
-| `consultar(chaveAcesso)` | Consulta uma NFS-e pela chave de acesso (50 dígitos). |
-| `consultarDps(idDps)` | Consulta a situação de um DPS pelo ID (42 dígitos numéricos). |
-| `verificarDps(idDps)` | Verifica se um DPS existe na SEFIN (retorna `boolean`). |
-| `cancelar(evento)` | Registra evento de cancelamento com pré-verificação. |
-| `consultarEventos(chaveAcesso)` | Lista todos os eventos de uma NFS-e. |
-| `consultarEventosPorTipo(chave, tipo)` | Lista eventos de um tipo específico (`TipoEvento`). |
-| `consultarEvento(chave, tipo, seq?)` | Consulta um evento específico por tipo e número sequencial. |
-| `downloadDanfse(chaveAcesso)` | Baixa a DANF-Se em PDF direto da SEFIN (quando disponível). |
-| `consultarAliquota(codMun, codServ)` | Consulta alíquota de ISSQN por município e código de serviço. |
-| `consultarConvenio(codMunicipio)` | Consulta parâmetros de convênio do município com a SEFIN. |
-
-### Erros tipados
-
-| Classe | Quando é lançado |
-|---|---|
-| `DpsValidationError` | DPS inválido (schema/regras de negócio) antes de chamar a API |
-| `NfseNaoEncontradaError` | NFS-e não localizada na SEFIN durante pré-verificação do cancelamento |
-| `NfseJaCanceladaError` | API retornou E0840 — nota já possui cancelamento vinculado |
-| `NfseApiError` | Erro HTTP genérico da API SEFIN (acesse `.statusCode` e `.body`) |
+| `emitir(dps)` | Valida, assina e envia a DPS |
+| `consultar(chave)` | Consulta a NFS-e pela chave de acesso |
+| `consultarDps(idDps)` | Obtém a chave da NFS-e pelo Id da DPS |
+| `verificarDps(idDps)` | `true` se existe, `false` em 404; lança erro nas demais falhas |
+| `cancelar(evento)` | Registra o cancelamento, com consulta prévia |
+| `registrarEvento(evento)` | Registra qualquer um dos 16 eventos do layout |
+| `consultarEventos(chave)` | Lista os eventos da nota |
+| `consultarEventosPorTipo(chave, tipo)` | Lista os eventos de um tipo |
+| `consultarEvento(chave, tipo, seq?)` | Consulta um evento |
+| `consultarAliquota(codMun, codServ)` | Parâmetros do serviço no município |
+| `consultarConvenio(codMun)` | Parâmetros do convênio do município |
 
 ### `DanfeService`
 
 | Método | Descrição |
 |---|---|
-| `generateFromXml(xml, opts?)` | Gera HTML + PDF a partir do XML da NFS-e. |
-| `generateFromGzipB64(b64, opts?)` | Gera HTML + PDF a partir do GZip+Base64 retornado pela API. |
-| `generate(schema, opts?)` | Gera HTML + PDF a partir de um `NfseSchema` já parseado. |
-| `saveToFile(xml, path, isGzip?, opts?)` | Gera o PDF e salva diretamente em arquivo. |
-| `previewFromDps(dps, opts?)` | Gera prévia com marca d'água **antes** da emissão. |
+| `generateFromXml(xml, opts?)` | HTML e PDF a partir do XML |
+| `generateFromGzipB64(b64, opts?)` | Idem, a partir do retorno compactado da API |
+| `generate(schema, opts?)` | Idem, a partir de `parseNfseXml` |
+| `saveToFile(xml, path, isGzip?, opts?)` | Gera e grava o PDF |
+| `previewFromDps(infDps, opts?)` | Prévia em HTML ou PDF |
 
-> **Personalização da DANF-Se** (template HTML próprio, placeholders, marca
-> d'água): veja [docs/danfe-personalizada.md](docs/danfe-personalizada.md).
+### Erros
 
-**`DanfeGenerateOptions`**
-
-```typescript
-{
-  chaveAcesso?: string   // injeta <chNFSe> quando ausente no XML
-  isCancelled?: boolean  // exibe marca d'água de cancelamento
-  danfe?: DanfeOptions   // opções de renderização (fonte, template customizado)
-  pdf?: PdfOptions       // opções do Puppeteer (pageSize, etc.)
-}
-```
-
-### Funções utilitárias
-
-```typescript
-// Geração de IDs
-generateDpsId(cnpj, codMun, serie, numeroDps)  // ID no formato da SEFIN (45 chars)
-generateNumDps()                               // número sequencial único (timestamp)
-
-// Formatação de datas
-formatDataCompetencia(date?)                   // 'YYYY-MM-DD'
-formatDhEmissao(date, offsetHours)             // ISO 8601 com offset BRT
-
-// Formatação de documentos
-formatCpf(cpf)     // '000.000.000-00'
-formatCnpj(cnpj)   // '00.000.000/0000-00'
-formatCep(cep)     // '00000-000'
-
-// Outros
-calculateTax(base, aliquota)   // base × aliquota / 100
-validateDps(dps)               // { isValid, errors }
-parseNfseXml(xml)              // NfseSchema
-```
-
----
-
-## Validação
-
-`validateDps(dps)` roda duas camadas antes de qualquer chamada de rede: o schema
-Zod derivado do XSD v1.01 e as regras de negócio da SEFIN. A ideia é trocar
-rejeição opaca da API por erro com o campo apontado.
-
-```ts
-import { validateDps } from 'nfse-nacional'
-
-const { isValid, errors } = validateDps(dps)
-if (!isValid) console.error(errors)
-```
-
-O que é conferido, além de formatos e obrigatoriedade:
-
-| Regra | Por quê |
+| Classe | Quando |
 |---|---|
-| Endereço **completo ou ausente**, nunca parcial | `TCEndereco` exige `xLgr`/`nro`/`xBairro`; `TCEnderNac`, `cMun`+`CEP`; `TCEnderExt`, os quatro. Bloco pela metade é a causa do `E1235` |
-| Exatamente **um** identificador de pessoa | `TCInfoPessoa` é `xs:choice`: CNPJ, CPF, NIF **ou** `cNaoNIF` |
-| Dígitos verificadores de CPF/CNPJ | inclui o **CNPJ alfanumérico** (IN RFB 2.229/2024) |
-| Limites de tamanho de todo campo texto | lidos do XSD (`xLgr` 255, `xBairro` 60, `xNome` 300, `xDescServ` 2000, …) |
-| `CST` × `cClassTrib` na tabela oficial | só as **71** combinações válidas para NFS-e (das 164 publicadas) |
-| `cNaoNIF = 0` recusado na emissão | vale só em nota de origem/substituição — a SEFIN devolve `E0226` |
-| Grupos condicionais | `atvEvento` no item 12 (Regra 276), `obra` na construção civil (Regra 260), `nProcesso` com exigibilidade suspensa |
+| `DpsValidationError` | DPS inválida; `.errors` lista os problemas |
+| `NfseNaoEncontradaError` | Nota não localizada ao cancelar |
+| `NfseJaCanceladaError` | Nota já cancelada (`E0840`) |
+| `NfseApiError` | Erro HTTP da SEFIN; veja `.statusCode` e `.body` |
 
-### Normalização de texto
+### Utilitários
 
-O XSD tem dois regimes: `TSString` (logradouro, número, complemento, bairro,
-e-mail) restringe o charset ao Latin-1 imprimível; `xs:string` (cidade,
-estado/província, código postal, nome, NIF) aceita qualquer caractere. O SDK
-**valida**; normalizar é escolha de quem chama:
+| Função | Descrição |
+|---|---|
+| `generateDpsId(doc, codMun, serie, numero)` | Id da DPS (45 posições) |
+| `generateNumDps()` | Número baseado em timestamp |
+| `formatDhEmissao(date?, offset?)` | Data e hora ISO com fuso (padrão `-3`) |
+| `formatDataCompetencia(date?)` | `YYYY-MM-DD` |
+| `isValidCnpj`, `isValidCpf` | Conferem os dígitos verificadores |
+| `formatCnpj`, `formatCpf`, `formatCep` | Aplicam máscara |
+| `normalizeCnpj` | Remove a máscara e preserva letras |
+| `parseNfseXml(xml)` | XML da NFS-e em objeto |
+| `parseDpsXml(xml)` | XML da DPS em objeto |
+| `buildDpsXml(dps)` | XML da DPS sem assinatura |
 
-```ts
-import { normalizeTsString, normalizeXsString, TS_BAIRRO_MAX } from 'nfse-nacional'
+> `generateNumDps()` serve para testes. Em produção, controle a numeração por
+> série no seu banco, para não repetir nem perder números.
 
-normalizeTsString('Rue de l’Église', 255)  // "Rue de l'Église"
-normalizeTsString('Łódź', TS_BAIRRO_MAX)   // 'Lódz'
-normalizeXsString('東京', 60)               // '東京' — válido em xs:string
-```
+## Migrando para a 1.0
 
-### Tabelas oficiais de IBS/CBS
+**A 1.0 emite somente no layout 1.02** e usa o endpoint `/v2` em produção. Se você
+configura `endpoint` manualmente, atualize o endereço.
 
-A correlação do Anexo VIII fica num subpath, para não pesar no pacote de quem só
-emite:
+| 0.x | 1.0 |
+|---|---|
+| `ibsCbs.finNFSe` | `infDps.finNFSe` (opcional, padrão `'0'`) |
+| `ibsCbs.indDest` | `infDps.indDest` (opcional, padrão `'0'`) |
+| `ibsCbs.valores.trib.gIBSCBS.{CST, cClassTrib, cCredPres}` | `ibsCbs.valores.trib.{CST, cClassTrib, cCredPres}` |
+| `comercioExterior.vServMoeda` | `comercioExterior.vFatura` e `nFatura` (opcionais) |
+| `ModoPrestacaoComExt.PresencaComercialExterior` | removido do layout |
+| `ModoPrestacaoComExt.MovimentoTemporarioPessoasFisicas` = `'4'` | agora `'3'` |
 
-```ts
-import { sugerirIbsCbs } from 'nfse-nacional/tabelas'
+- **Revise valores de `mdPrestacao` salvos em banco.** O código `'4'` continua
+  válido, mas passou a significar consumo no exterior, então a validação não acusa.
+- **Confira os enums abaixo se você já os usa.** Nomes antigos geravam código errado:
+  - `TipoImunidade`: `4` é livros e jornais, `5` é fonogramas.
+  - `AmbienteGerador`: `1` é prefeitura, `2` é Sistema Nacional (estava invertido).
+  - `MotivoEmissaoTomadorIntermediario`: os quatro motivos seguem o XSD.
+  - `TipoDeducaoReducao` saiu do layout: use `valores.vAjusteBC`.
+- `valorRetidoCp` agora vai para o XML. Antes era aceito e descartado.
+- `issqn.paisResultado` é obrigatório na exportação de serviço, e só nela.
+- `indDest: '1'` exige `destinatario`, e vice-versa.
+- A DANF-Se passou da v1.0 para a **v2.1**. Se você tem template próprio, confira os
+  placeholders em [docs/danfe-personalizada.md](docs/danfe-personalizada.md).
+- `downloadDanfse` foi removido: a rota responde 404 em homologação e a API de PDF foi suspensa. Use `consultar` e `DanfeService`.
+- As opções `fontFamily` e `fontSize`, que não tinham efeito, foram removidas.
+- A prévia não desconta mais do líquido o PIS e a COFINS **não** retidos.
+- Série com 5 dígitos não pode começar com 9.
+- CNPJ alfanumérico agora é preservado no XML, no Id da DPS e na DANF-Se.
+- `mecAFComexP`, `mecAFComexT`, `movTempBens` e `mdic` são obrigatórios em
+  `comercioExterior`, como no XSD.
+- `verificarDps` só devolve `false` em 404. Antes, falha de rede também dava `false`.
+- O certificado TLS do servidor passa a ser verificado, e há timeout de 60 segundos.
+- Catanduva/SP perdeu o endpoint embutido: configure `endpoint` se você o utiliza.
+- `parseNfseXml` continua lendo notas 1.01.
 
-sugerirIbsCbs({ cServTribNac: '150101', cNBS: '109052100' })
-// { cIndOp: '100301', cClassTrib: '010002', CST: '010' }
-```
-
-É **sugestão de conferência**, não regra: o `validateDps` não recusa uma nota por
-divergir dela.
-
----
-
-## Enums principais
-
-```typescript
-import {
-  TipoAmbiente,             // Producao = 1, Homologacao = 2
-  EmitenteDPS,              // Prestador = 1, Tomador = 2, Intermediario = 3
-  TributacaoIssqn,          // OperacaoTributavel = 1, Imunidade = 2, ExportacaoServico = 3, NaoIncidencia = 4
-  TipoRetencaoIssqn,        // NaoRetido = 1, RetidoTomador = 2, RetidoIntermediario = 3
-  OpcaoSimplesNacional,     // NaoOptante = 1, Optante = 2
-  RegimeEspecialTributacao,
-  TipoEvento,               // Todos os 15 tipos do XSD (cancelamento, manifestação, ofício)
-  MotivoEventoCancelamento, // ErroNaEmissao = 1, ServicoNaoPrestado = 2, Outros = 9
-  DanfePreviewFormat,       // Html = 'html', Pdf = 'pdf'
-  DanfeEnvironment,         // Production = 1, Restricted = 2
-} from 'nfse-nacional'
-```
-
-### `TipoEvento` — tipos de evento do XSD
-
-```typescript
-// Cancelamento (iniciado pelo contribuinte)
-TipoEvento.Cancelamento                        // e101101 — cancelamento direto (requer cMotivo)
-TipoEvento.CancelamentoPorSubstituicao         // e105102 — substituição por nova nota
-TipoEvento.SolicitacaoAnaliseFiscal            // e101103 — pedido de análise fiscal
-TipoEvento.CancelamentoDeferidoAnaliseFiscal   // e105104
-TipoEvento.CancelamentoIndeferidoAnaliseFiscal // e105105
-```
-
----
-
-## Configuração (`NfseContext`)
-
-```typescript
-interface NfseContext {
-  /** Ambiente de emissão */
-  ambiente: TipoAmbiente
-
-  /** Caminho para o .pfx em disco */
-  certificatePath?: string
-
-  /** Conteúdo do .pfx em memória (alternativa ao path) */
-  certificateData?: ArrayBuffer | Buffer
-
-  /** Senha do certificado .pfx */
-  certificatePassword: string
-
-  /** Código IBGE do município (7 dígitos) */
-  codigoMunicipio?: string
-
-  /** Endpoint customizado (sobrescreve o padrão da SEFIN) */
-  endpoint?: { producao: string; homologacao: string }
-
-  /**
-   * Quando true, salva os XMLs gerados (antes e após assinatura)
-   * na pasta debug/ antes de enviar à API.
-   */
-  debug?: boolean
-}
-```
-
----
+Teste em homologação antes de atualizar a produção.
 
 ## Exemplos
 
-A pasta [`examples/`](./examples) contém scripts prontos para uso:
+Scripts executáveis em [`examples/`](https://github.com/andrejfg/gerador-nfse-nacional-bun/tree/main/examples):
 
-| # | Arquivo | Descrição |
-|---|---|---|
-| 1 | `1-homologacao.ts` | Emissão em homologação — certificado via arquivo |
-| 2 | `1b-homologacao-buffer.ts` | Emissão em homologação — certificado em memória (ArrayBuffer) |
-| 3 | `3-homologacao-pf.ts` | Emissão com tomador pessoa física (CPF) |
-| 4 | `4-danfe.ts` | Geração de DANF-Se a partir de um XML existente |
-| 5 | `5-emitir-e-danfe.ts` | Emissão + geração automática da DANF-Se em PDF |
-| 6 | `6-preview-danfe.ts` | Preview da DANF-Se antes da emissão (marca d'água) |
-| 7 | `7-consulta.ts` | Consulta de NFS-e por chave de acesso ou ID do DPS |
-| 8 | `8-cancelamento.ts` | Cancelamento de NFS-e com registro de evento |
-| 9 | `9-render-xml.ts` | Renderiza a DANF-Se de qualquer XML (NFS-e ou DPS avulso) |
-| 10 | `10-extrair-emitir-comparar.ts` | Round-trip: parse → `DpsData` → `buildDpsXml` → compara com o original |
-| 11 | `11-emitir-exterior.ts` | Emissão para o exterior (tomador por NIF + `endExt` + `comExt`) + DANF-Se |
-| 12 | `12-emitir-exterior-sem-nif.ts` | Emissão para o exterior com tomador sem NIF (`cNaoNIF` + `endExt` + `comExt`) + DANF-Se |
-
-### Configurar e executar os exemplos
+| # | Cenário |
+|---|---|
+| 1, 2 | Emissão com certificado em arquivo ou em memória |
+| 3 | Tomador pessoa física |
+| 4, 5 | DANF-Se de um XML, ou logo após emitir |
+| 6 | Prévia da DANF-Se |
+| 7, 8 | Consulta e cancelamento |
+| 9, 10 | Renderizar XML e comparar round-trip |
+| 11, 12 | Tomador no exterior, com e sem NIF |
+| 13, 14 | IBS/CBS, nacional e exportação |
+| 15 | Competência retroativa |
 
 ```bash
-# 1. Copie o template de variáveis de ambiente
-cp examples/.env.example examples/.env
-
-# 2. Preencha examples/.env com seus dados reais:
-#    CERT_PATH, CERT_PASSWORD, CNPJ_PRESTADOR, etc.
-
-# 3. Execute um exemplo pelo número
-bun run example 1   # ou 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
+cp examples/.env.example examples/.env   # preencha com seus dados
+bun run example 1
 ```
 
-> **Dados sensíveis locais:** Se preferir hardcodar os dados diretamente no código,
-> crie um arquivo `*.local.ts` ao lado do exemplo (ex: `1-homologacao.local.ts`).
-> Esses arquivos são ignorados pelo git (`.gitignore`) e têm **prioridade automática**
-> sobre o arquivo base quando você executa `bun run example <n>`.
+`examples/.env` e `*.local.ts` são ignorados pelo git. Use-os para dados reais.
 
----
+## Limitações
 
-## Estrutura do projeto
+- Municípios que só atendem por sistema próprio não são cobertos. Confirme a adesão
+  do seu com `consultarConvenio` ou no Portal da NFS-e.
+- Campos da Reforma Tributária ainda fora do XSD publicado (como `regApIBSCBSSN`,
+  `cAtvSN` e notas de débito e crédito) não são emitidos: a SEFIN os recusaria.
+- O SDK não replica todas as regras da SEFIN. As que dependem de cadastro ou de
+  parâmetro municipal só são conferidas no envio.
+- A prévia não calcula IBS/CBS, porque os valores são apurados pela SEFIN.
+- Só certificado **A1**. A3 (token ou cartão) não é suportado.
+- PDF requer Chrome, instalado pelo Puppeteer. Em contêiner, inclua as dependências
+  de sistema do Chrome.
 
-```
-nfse-nacional/
-├── src/
-│   ├── types/          # Enums, DTOs (InfDpsData, PrestadorData, …), NfseContext
-│   ├── xml/            # DPS builder, NFS-e parser, builder de eventos
-│   ├── crypto/         # Certificado A1 (node-forge), XMLDSig signer, compressão
-│   ├── http/           # SefinClient — mTLS + parse de respostas da API
-│   ├── service/        # ContribuinteService — orquestração de alto nível
-│   ├── danfe/          # HTML renderer, PDF generator (Puppeteer), preview builder
-│   ├── validator/      # Zod schema + regras de negócio (DPS validator)
-│   ├── utils/          # CPF/CNPJ, ID generator, cálculo de tributos, endpoint resolver
-│   └── index.ts        # Exports públicos do pacote
-├── assets/
-│   ├── templates/
-│   │   └── danfe.html  # Template HTML da DANF-Se (customizável)
-│   └── municipios.csv  # Tabela IBGE de municípios para lookup no PDF
-├── tests/
-│   ├── crypto/         # Testes de assinatura e compressão
-│   ├── utils/          # Testes de utilitários
-│   ├── validator/      # Testes do validador de DPS
-│   ├── xml/            # Testes do builder e parser XML
-│   ├── danfe/          # Testes do preview e renderização
-│   └── e2e/            # Testes end-to-end contra o dist compilado
-├── examples/           # Scripts de exemplo (veja acima)
-├── dist/               # Build compilada (gerada por `bun run build`)
-└── package.json
-```
-
----
-
-## Desenvolvimento e contribuição
-
-### Pré-requisitos
-
-- [Bun](https://bun.sh) >= 1.0
+## Desenvolvimento
 
 ```bash
-# Clonar o repositório
 git clone https://github.com/andrejfg/gerador-nfse-nacional-bun.git
 cd gerador-nfse-nacional-bun
-
-# Instalar dependências
 bun install
+
+bun run typecheck
+bun run lint
+bun run test                            # sem certificado e sem rede
+bun run build && bun run test:e2e       # contra o dist/
 ```
 
-### Scripts disponíveis
-
-```bash
-bun run build          # Compila src/ → dist/ (JS + tipos)
-bun run test           # Roda a suite de testes unitários e de integração
-bun run test:e2e       # Roda os testes e2e contra o dist compilado
-bun run test:coverage  # Testes com relatório de cobertura
-bun run typecheck      # Verificação de tipos sem emitir arquivos
-bun run lint           # Linting com Biome
-bun run lint:fix       # Linting com auto-correção
-bun run format         # Formatação com Biome
-bun run example <n>    # Executa o exemplo de número <n> (1–11)
-```
-
-### Rodando os testes
-
-```bash
-# Testes unitários (não requerem certificado nem API)
-bun run test
-
-# Testes e2e (requerem build prévia)
-bun run build && bun run test:e2e
-```
-
-### Workflow de contribuição
-
-1. Crie um branch a partir de `main`: `git checkout -b feat/minha-funcionalidade`
-2. Implemente as alterações com testes correspondentes
-3. Certifique-se que `bun run test` passa sem falhas
-4. Garanta que `bun run typecheck` não retorna erros
-5. Abra um Pull Request descrevendo o que foi alterado e por quê
-
-### Publicação (mantenedores)
-
-```bash
-# O hook prepublishOnly executa typecheck + test + build automaticamente
-npm version patch   # ou minor / major
-npm publish
-```
-
----
-
-## Limitações conhecidas
-
-- **São Paulo/SP** usa sistema próprio (SOAP) e **não** é compatível com esta biblioteca.
-  Consulte [nfe.prefeitura.sp.gov.br](https://nfe.prefeitura.sp.gov.br).
-- **DANF-Se em PDF** requer Puppeteer (Chrome headless). Em ambientes sem interface gráfica
-  (Docker, CI) instale o Chrome via `apt-get install -y google-chrome-stable` ou utilize
-  `puppeteer/chrome` Docker image.
-- O bloco **IBS/CBS** (Reforma Tributária — NT 007/2026) é **opcional** durante o período
-  de transição e omitido por padrão nos exemplos 1–12. Os exemplos **13** (tomador
-  nacional) e **14** (exportação de serviço) mostram como preenchê-lo — só se envia
-  `finNFSe`, `indFinal`, `cIndOp`, `indDest` e `gIBSCBS/{CST,cClassTrib}`; alíquotas e
-  totais são calculados pela SEFIN e voltam no XML da NFS-e. Os códigos têm enums
-  tipados (`CstIbsCbs`, `ClassTribIbsCbs`, `CodigoIndOp`, …).
-
----
+Ao abrir um PR, inclua testes e **use somente dados fictícios**: nada de CPF, CNPJ,
+nomes, chaves ou XML de notas reais. A publicação no npm é feita pelo GitHub Actions
+ao criar uma release `vX.Y.Z`.
 
 ## Referências
 
-- [API SEFIN Nacional — gov.br](https://www.nfse.gov.br/EmissorNacional/Login)
-- [Swagger SEFIN Homologação](https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional/docs/index)
-- [**Manual dos Contribuintes — Sistema Nacional NFS-e v1.2 (out/2025)**](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/manual-contribuintes-emissor-publico-api-sistema-nacional-nfs-e-v1-2-out2025.pdf) — documentação oficial das APIs (parâmetros municipais, NFS-e, DPS, eventos)
-- [Documentação Técnica — Portal NFS-e](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica)
-- [nfse-php](https://github.com/nfse-nacional/nfse-php) — PHP SDK usado como referência de implementação
-- [direction-nfse-danfe](https://github.com/JairoMarques/direction-nfse-danfe) — C# DANF-Se usado como referência para o template HTML
-
----
+- [Documentação técnica da NFS-e](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica)
+- [Swagger da SEFIN (homologação)](https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional/docs/index)
+- Projetos de referência: [nfse-php](https://github.com/nfse-nacional/nfse-php) e
+  [direction-nfse-danfe](https://github.com/JairoMarques/direction-nfse-danfe)
 
 ## Licença
 

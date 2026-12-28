@@ -32,7 +32,7 @@ export class ContribuinteService {
 
   /**
    * Emite uma NFS-e a partir de um DPS.
-   * Valida o DPS (schema XSD v1.01 + regras de negócio) antes de enviar.
+   * Valida o DPS (schema XSD v1.02 + regras de negócio) antes de enviar.
    * Lança `DpsValidationError` se houver erros, evitando chamadas desnecessárias à API.
    */
   async emitir(dps: DpsData): Promise<EmissaoNfseResponse> {
@@ -44,7 +44,7 @@ export class ContribuinteService {
     const cert = loadCertificate(resolveCertSource(this.context), this.context.certificatePassword)
     const signedXml = signXml(xml, 'infDPS', cert, 'SHA256')
     if (this.context.debug) {
-      await saveDebugXml(dps.infDps.id, xml, signedXml)
+      await saveDebugXml(xml, signedXml)
     }
     const gzipB64 = await compressXml(signedXml)
     return this.client.emitirNfse(gzipB64)
@@ -63,12 +63,12 @@ export class ContribuinteService {
   }
 
   /**
-   * Cancela uma NFS-e via registro de evento.
+   * Registra qualquer evento da NFS-e: cancelamento, substituição, análise fiscal,
+   * manifestação (confirmação ou rejeição) e eventos de ofício.
    *
-   * Antes de enviar o cancelamento, consulta a NFS-e pela chave de acesso para
-   * verificar sua existência. Lança `NfseNaoEncontradaError` se não for localizada.
+   * Consulta a NFS-e antes de enviar e lança `NfseNaoEncontradaError` se ela não existir.
    */
-  async cancelar(evento: PedRegEventoData): Promise<RegistroEventoResponse> {
+  async registrarEvento(evento: PedRegEventoData): Promise<RegistroEventoResponse> {
     const consulta = await this.client.consultarNfse(evento.chNFSe)
     if (!consulta.nfse?.originalXml) {
       throw new NfseNaoEncontradaError(
@@ -82,7 +82,7 @@ export class ContribuinteService {
     const cert = loadCertificate(resolveCertSource(this.context), this.context.certificatePassword)
     const signedEvento = signXml(eventoXml, 'infPedReg', cert, 'SHA256')
     if (this.context.debug) {
-      await saveDebugXml(`EVT_${evento.chNFSe}`, eventoXml, signedEvento)
+      await saveDebugXml(eventoXml, signedEvento)
     }
     const gzipB64 = await compressXml(signedEvento)
     try {
@@ -93,6 +93,11 @@ export class ContribuinteService {
       }
       throw err
     }
+  }
+
+  /** Cancela uma NFS-e. O mesmo que `registrarEvento`, com o nome do caso mais comum. */
+  async cancelar(evento: PedRegEventoData): Promise<RegistroEventoResponse> {
+    return this.registrarEvento(evento)
   }
 
   /** Lista todos os eventos de uma NFS-e. */
@@ -110,10 +115,6 @@ export class ContribuinteService {
     return this.client.consultarEvento(chaveAcesso, tipoEvento, numSeqEvento)
   }
 
-  async downloadDanfse(chaveAcesso: string): Promise<string> {
-    return this.client.downloadDanfse(chaveAcesso)
-  }
-
   async consultarConvenio(codMunicipio: string): Promise<unknown> {
     return this.client.consultarParametrosConvenio(codMunicipio)
   }
@@ -123,7 +124,7 @@ export class ContribuinteService {
   }
 }
 
-async function saveDebugXml(id: string, xml: string, signedXml: string): Promise<void> {
+async function saveDebugXml(xml: string, signedXml: string): Promise<void> {
   const dir = join(process.cwd(), 'debug')
   await mkdir(dir, { recursive: true })
   const ts = new Date().toISOString().replace(/[:.]/g, '-')

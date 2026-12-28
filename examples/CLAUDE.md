@@ -29,6 +29,7 @@ caminho do arquivo e redireciona para a variante `.local.ts` quando existe.
 | 12 | `12-emitir-exterior-sem-nif.ts` | Emissão para o exterior com tomador sem NIF (`cNaoNIF` + `endExt` + `comExt`) + DANF-Se — só homologação | sim |
 | 13 | `13-emitir-ibs-cbs.ts` | Emissão com bloco IBS/CBS (Reforma Tributária), tomador nacional — cIndOp 100301, CST 000/000001 — só homologação | sim |
 | 14 | `14-emitir-exterior-ibs-cbs.ts` | Emissão com IBS/CBS para o exterior — cIndOp 100302, CST 410/410004, PIS/COFINS CST 08 — só homologação | sim |
+| 15 | `15-competencia-retroativa.ts` | Emissão com `dCompet` retroativa (`dhEmi` = agora); argv opcional `YYYY-MM-DD` — só homologação | sim |
 
 ## Convenções
 
@@ -41,9 +42,9 @@ caminho do arquivo e redireciona para a variante `.local.ts` quando existe.
   - Hardcodar dados reais sem mexer em `.env` (ex: `5-emitir-e-danfe.local.ts`).
   - Apontar exemplos não interativos para um arquivo específico de análise
     (ex: `10-extrair-emitir-comparar.local.ts` aponta para um XML fixo).
-- **Nunca commite dados reais** (CNPJ, CPF, chaves, certificados). Os XMLs
-  reais que estão versionados já foram autorizados pelo usuário para uso
-  como fixture.
+- **Nunca commite dados reais.** Siga a seção "Dados sensíveis: regra
+  bloqueante" do `CLAUDE.md` raiz. Nenhum XML real é versionado; o único
+  fixture é sintético.
 - **Novos exemplos** devem ser numerados sequencialmente e registrados em:
   1. `run.ts` (dispatcher)
   2. `README.md` (tabela de exemplos + seção "Executar")
@@ -106,6 +107,10 @@ diretamente.
   extraído quando informado em `infDps.versaoAplicativo`, o que é essencial
   para o round-trip do exemplo 10 contra XMLs do EmissorWeb (que usa
   `EmissorWeb_1.4.0.27`).
+- **Tomador do `.env` é fictício.** A SEFIN confere o `cMun` do endereço do
+  tomador contra o cadastro do CNPJ **na data de competência** (`E0244`). Em
+  homologação, o `15-competencia-retroativa.local.ts` omite o tomador para não
+  esbarrar nisso; os outros exemplos com tomador PJ podem cair no mesmo erro.
 - **mTLS** é usado quando o `SefinClient` detecta Bun/Node com suporte. Se
   um exemplo de emissão falhar com erro de handshake TLS, verifique
   `src/http/sefin-client.ts` e o runtime em uso.

@@ -68,8 +68,8 @@ describe('buildPedRegEventoXml', () => {
     expect(buildPedRegEventoXml(makeEvento())).toContain('<verAplic>')
   })
 
-  test('versão do schema é 1.01', () => {
-    expect(buildPedRegEventoXml(makeEvento())).toContain('versao="1.01"')
+  test('versão do schema é 1.02', () => {
+    expect(buildPedRegEventoXml(makeEvento())).toContain('versao="1.02"')
   })
 
   test('usa dhEvento informado', () => {
@@ -78,7 +78,7 @@ describe('buildPedRegEventoXml', () => {
 
   test('gera dhEvento automaticamente quando omitido', () => {
     const evento = makeEvento()
-    delete evento.dhEvento
+    evento.dhEvento = undefined
     const xml = buildPedRegEventoXml(evento)
     expect(xml).toContain('<dhEvento>')
     // data gerada não pode ser vazia
@@ -87,19 +87,25 @@ describe('buildPedRegEventoXml', () => {
 
   test('tag muda conforme tipo do evento (e105102 = CancelamentoPorSubstituicao)', () => {
     // 101102 não existe no XSD — o tipo correto de substitução é 105102
-    const xml = buildPedRegEventoXml(makeEvento({ tipoEvento: 105102 }))
+    const xml = buildPedRegEventoXml(makeEvento({ tipoEvento: 105102, chSubstituta: CHAVE }))
     expect(xml).toContain('<e105102>')
     expect(xml).toContain('</e105102>')
     expect(xml).not.toContain('<e101101>')
   })
 
   test('xDesc correto para CancelamentoPorSubstituicao (105102)', () => {
-    const xml = buildPedRegEventoXml(makeEvento({ tipoEvento: 105102 }))
+    const xml = buildPedRegEventoXml(makeEvento({ tipoEvento: 105102, chSubstituta: CHAVE }))
+    expect(xml).toContain(`<chSubstituta>${CHAVE}</chSubstituta>`)
     expect(xml).toContain('<xDesc>Cancelamento de NFS-e por Substituição</xDesc>')
   })
 
   test('xDesc correto para Confirmação do Tomador (203202)', () => {
     const xml = buildPedRegEventoXml(makeEvento({ tipoEvento: 203202 }))
-    expect(xml).toContain('<xDesc>Confirmação do Tomador</xDesc>')
+    expect(xml).toContain('<xDesc>Manifestação de NFS-e - Confirmação do Tomador</xDesc>')
+  })
+
+  test('recusa evento sem campo obrigatório e tipo desconhecido', () => {
+    expect(() => buildPedRegEventoXml(makeEvento({ tipoEvento: 105102 }))).toThrow('chSubstituta')
+    expect(() => buildPedRegEventoXml(makeEvento({ tipoEvento: 999999 }))).toThrow('999999')
   })
 })

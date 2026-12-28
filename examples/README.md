@@ -105,6 +105,7 @@ bun run examples/1-homologacao.local.ts
 | 12 | [`12-emitir-exterior-sem-nif.ts`](./12-emitir-exterior-sem-nif.ts) | Emissão para tomador no exterior sem NIF (`cNaoNIF`) + DANF-Se — só homologação |
 | 13 | [`13-emitir-ibs-cbs.ts`](./13-emitir-ibs-cbs.ts) | Emissão com o bloco IBS/CBS da Reforma Tributária, tomador nacional — só homologação |
 | 14 | [`14-emitir-exterior-ibs-cbs.ts`](./14-emitir-exterior-ibs-cbs.ts) | Emissão com IBS/CBS para tomador no exterior (exportação de serviço, CST 410) — só homologação |
+| 15 | [`15-competencia-retroativa.ts`](./15-competencia-retroativa.ts) | Emissão hoje com competência retroativa (ex.: emite 07/01, competência 31/12) — só homologação |
 
 ---
 
@@ -167,6 +168,10 @@ bun run example 13
 
 # Exemplo 14 — Emissão com IBS/CBS para o exterior (exportação, CST 410/410004)
 bun run example 14
+
+# Exemplo 15 — Emissão com competência retroativa (dhEmi = agora, dCompet no passado)
+bun run example 15               # competência = último dia do mês anterior
+bun run example 15 2026-12-31    # competência explícita
 ```
 
 ---

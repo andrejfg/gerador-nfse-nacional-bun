@@ -35,6 +35,10 @@ describe('generateDpsId', () => {
     expect(a).toBe(b)
   })
 
+  test('CNPJ alfanumérico mantém as letras e usa tipo 2', () => {
+    expect(generateDpsId('12.ABC.345/01DE-35', IBGE, SERIE, NUMERO)).toBe('DPS3106200212ABC34501DE3500001000000000000001')
+  })
+
   test('código IBGE é sempre 7 dígitos no ID', () => {
     const id = generateDpsId(CNPJ, IBGE, SERIE, NUMERO)
     expect(id.slice(3, 10)).toBe('3106200')

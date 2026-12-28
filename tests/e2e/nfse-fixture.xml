@@ -31,7 +31,7 @@
         <cPais>1058</cPais>
       </enderNac>
       <fone>3133334444</fone>
-      <email>contato@empresa.com.br</email>
+      <email>contato@example.com</email>
       <regTrib>
         <opSimpNac>1</opSimpNac>
         <regApurSN>1</regApurSN>
@@ -60,10 +60,10 @@
           </enderNac>
         </prest>
         <toma>
-          <CNPJ>00000000000191</CNPJ>
-          <xNome>Banco do Brasil S/A</xNome>
+          <CNPJ>11222333000181</CNPJ>
+          <xNome>TOMADOR FICTICIO LTDA</xNome>
           <enderNac>
-            <xLgr>Avenida Paulista</xLgr>
+            <xLgr>Rua Teste</xLgr>
             <nro>1374</nro>
             <xBairro>Bela Vista</xBairro>
             <cMun>3550308</cMun>
@@ -71,7 +71,7 @@
             <CEP>01310100</CEP>
             <cPais>1058</cPais>
           </enderNac>
-          <email>fiscal@bb.com.br</email>
+          <email>fiscal@example.com</email>
         </toma>
         <serv>
           <locPrest>

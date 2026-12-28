@@ -9,6 +9,7 @@
  */
 
 import { XMLParser } from 'fast-xml-parser'
+import type { AjusteBCData, ComercioExteriorData, IbsCbsData, InformacaoComplementarData } from '../types/dtos.js'
 
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
@@ -34,6 +35,11 @@ export function parseNfseXml(xml: string): NfseSchema {
   return extractNfseSchema(root)
 }
 
+/** Lê o XML de uma DPS isolada, no mesmo formato do grupo `DPS` da NFS-e. */
+export function parseDpsXml(xml: string): DpsSchema | undefined {
+  return extractDps(rec(xmlParser.parse(xml)['DPS']))
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -44,11 +50,32 @@ function str(v: unknown, fallback = ''): string {
 
 function num(v: unknown): number {
   const n = Number(v)
-  return isNaN(n) ? 0 : n
+  return Number.isNaN(n) ? 0 : n
 }
 
 function rec(v: unknown): Record<string, unknown> | undefined {
   return v && typeof v === 'object' ? v as Record<string, unknown> : undefined
+}
+
+/** Grupos com maxOccurs > 1 no XSD: viram array mesmo com uma ocorrência só. */
+const LISTAS = new Set([
+  'docAjusteBC', 'refNFSe', 'gUnidImob', 'gAjusteBCLocImoveis', 'bensMoveis',
+  'gCobranca', 'gDetCobranca', 'gDesconto', 'xItemPed',
+])
+
+/**
+ * Converte um grupo do XML mantendo os nomes do XSD. Valores e percentuais (`v*`, `p*`)
+ * e quantidades (`qtd*`) viram número; o resto fica string. Campo ausente não aparece.
+ */
+function arvore<T>(v: unknown, nome = ''): T | undefined {
+  if (v === undefined || v === '') return undefined
+  if (Array.isArray(v)) return v.map(i => arvore(i, nome)) as T
+  const r = rec(v)
+  if (!r) return (/^([vp][A-Z]|qtd)/.test(nome) ? num(v) : String(v)) as T
+  return Object.fromEntries(Object.entries(r).map(([k, filho]) => [
+    k,
+    k === 'fornec' ? extractTomador(rec(filho)) : arvore(LISTAS.has(k) && !Array.isArray(filho) ? [filho] : filho, k),
+  ])) as T
 }
 
 // ---------------------------------------------------------------------------
@@ -82,6 +109,8 @@ function extractNfseSchema(root: Record<string, unknown>): NfseSchema {
       tpEmis:        num(inf['tpEmis']),
       procEmi:       num(inf['procEmi']),
       xOutInf:       str(inf['xOutInf']),
+      verCalcIBSCBS: str(inf['verCalcIBSCBS']) || undefined,
+      emitRepres:    arvore(inf['emitRepres']),
       emit:          extractEmit(rec(inf['emit'])),
       DPS:           extractDps(rec(inf['DPS'])),
       valores:       extractValoresNfse(rec(inf['valores'])),
@@ -121,6 +150,7 @@ function extractTomador(toma: Record<string, unknown> | undefined): TomadorSchem
     CPF:      str(toma['CPF']),
     NIF:      str(toma['NIF']),
     cNaoNIF:  str(toma['cNaoNIF']),
+    CAEPF:    str(toma['CAEPF']) || undefined,
     IM:       str(toma['IM']),
     xNome:    str(toma['xNome']),
     enderNac: end ? {
@@ -159,11 +189,17 @@ function extractEnderecoPlano(end: Record<string, unknown> | undefined): EnderNa
   }
 }
 
+/** Prestador da DPS — como o tomador, mais o regTrib. */
+function extractPrest(prest: Record<string, unknown> | undefined): (TomadorSchema & Pick<EmitSchema, 'regTrib'>) | undefined {
+  const pessoa = extractTomador(prest)
+  return pessoa && { ...pessoa, regTrib: extractRegTrib(rec(prest?.['regTrib'])) }
+}
+
 function extractRegTrib(r: Record<string, unknown> | undefined) {
   if (!r) return undefined
   return {
     opSimpNac:  num(r['opSimpNac']),
-    regApurSN:  num(r['regApurSN']),
+    regApurSN:  num(r['regApTribSN']),
     regEspTrib: num(r['regEspTrib']),
   }
 }
@@ -176,6 +212,7 @@ function extractDps(dps: Record<string, unknown> | undefined): DpsSchema | undef
   const locPrest = serv ? rec(serv['locPrest']) : undefined
   const infoCompl = serv ? rec(serv['infoCompl']) : undefined
   const substRaw = rec(infDPS['subst'])
+  const ibscbs = rec(infDPS['IBSCBS'])
 
   return {
     infDPS: {
@@ -192,7 +229,14 @@ function extractDps(dps: Record<string, unknown> | undefined): DpsSchema | undef
         cMotivo:   str(substRaw['cMotivo']),
         xMotivo:   str(substRaw['xMotivo']),
       } : undefined,
-      prest:    extractEmit(rec(infDPS['prest'])),
+      cMotivoEmisTI: str(infDPS['cMotivoEmisTI']) || undefined,
+      chNFSeRej: str(infDPS['chNFSeRej']) || undefined,
+      // Na v1.01, finNFSe, indDest e dest ficavam dentro de IBSCBS.
+      finNFSe:  str(infDPS['finNFSe'] ?? ibscbs?.['finNFSe']) || undefined,
+      indDest:  str(infDPS['indDest'] ?? ibscbs?.['indDest']) || undefined,
+      dest:     extractTomador(rec(infDPS['dest'] ?? ibscbs?.['dest'])),
+      IBSCBS:   arvore(ibscbs),
+      prest:    extractPrest(rec(infDPS['prest'])),
       toma:     extractTomador(rec(infDPS['toma'])),
       interm:   extractTomador(rec(infDPS['interm'])),
       serv: serv ? {
@@ -202,6 +246,11 @@ function extractDps(dps: Record<string, unknown> | undefined): DpsSchema | undef
         cNBS:         str(cServ?.['cNBS']),
         cIntContrib:  str(cServ?.['cIntContrib']),
         cLocPrestacao: str(locPrest?.['cLocPrestacao']),
+        cPaisPrestacao: str(locPrest?.['cPaisPrestacao']) || undefined,
+        comExt:       arvore(serv['comExt']),
+        obra:         arvore(serv['obra']),
+        atvEvento:    arvore(serv['atvEvento']),
+        gItemPed:     arvore(infoCompl?.['gItemPed']),
         // xInfComp pode estar em serv.infoCompl.xInfComp ou direto em serv.xInfComp (compat)
         xInfComp:     str(infoCompl?.['xInfComp'] ?? serv['xInfComp']),
         idDocTec:     str(infoCompl?.['idDocTec']),
@@ -225,8 +274,10 @@ function extractValoresNfse(val: Record<string, unknown> | undefined): ValoresNf
     vISSQN:              num(val['vISSQN']),
     vLiq:                num(val['vLiq']),
     vServico:            num(val['vServico']),   // presente em algumas versões / fallback para DPS
+    tpBM:                str(val['tpBM']) || undefined,
     vCalcBM:             num(val['vCalcBM']),
-    vCalcDR:             num(val['vCalcDR']),
+    // v1.02 renomeou vCalcDR para vCalcAjusteBCISSQN; notas 1.01 seguem com o nome antigo.
+    vCalcDR:             num(val['vCalcAjusteBCISSQN'] ?? val['vCalcDR']),
     vTotalRet:           num(val['vTotalRet']),
     vDescCondicionado:   num(val['vDescCondicionado']),
     vDescIncondicionado: num(val['vDescIncondicionado']),
@@ -254,6 +305,7 @@ function extractValoresDps(val: Record<string, unknown> | undefined): ValoresDps
   const piscofins  = tribFed ? rec(tribFed['piscofins']) : undefined
   const totTrib    = trib ? rec(trib['totTrib']) : undefined
   const pTotTrib   = totTrib ? rec(totTrib['pTotTrib']) : undefined
+  const vTotTrib   = rec(totTrib?.['vTotTrib'])
   const exigSusp = tribMun ? rec(tribMun['exigSusp']) : undefined
   const bm       = tribMun ? rec(tribMun['BM']) : undefined
   return {
@@ -263,6 +315,7 @@ function extractValoresDps(val: Record<string, unknown> | undefined): ValoresDps
     vDescCond:     num(vDescCondIncond?.['vDescCond']),
     pDR:           num(vDedRedRaw?.['pDR']),
     vDR:           num(vDedRedRaw?.['vDR']),
+    vAjusteBC:     arvore(val['vAjusteBC']),
     tribISSQN:     str(tribMun?.['tribISSQN']),
     cPaisResult:   str(tribMun?.['cPaisResult']),
     tpImunidade:   str(tribMun?.['tpImunidade']),
@@ -286,6 +339,9 @@ function extractValoresDps(val: Record<string, unknown> | undefined): ValoresDps
     pTotTribFed:   num(pTotTrib?.['pTotTribFed']),
     pTotTribEst:   num(pTotTrib?.['pTotTribEst']),
     pTotTribMun:   num(pTotTrib?.['pTotTribMun']),
+    vTotTrib:      arvore(vTotTrib),
+    pTotTribSN:    arvore(totTrib?.['pTotTribSN'], 'pTotTribSN'),
+    indTotTrib:    str(totTrib?.['indTotTrib']) || undefined,
   }
 }
 
@@ -307,6 +363,8 @@ function extractIBSCBS(ibscbs: Record<string, unknown> | undefined): IBSCBSSchem
     cLocalidadeIncid: str(ibscbs['cLocalidadeIncid']),
     xLocalidadeIncid: str(ibscbs['xLocalidadeIncid']),
     pRedutor:         num(ibscbs['pRedutor']),
+    valores:          arvore(valores),
+    totCIBS:          arvore(totCIBS),
     vBC:              num(valores?.['vBC']),
     pIBSUF:           num(uf?.['pIBSUF']),
     pAliqEfetUF:      num(uf?.['pAliqEfetUF']),
@@ -355,6 +413,10 @@ export interface InfNFSeSchema {
   procEmi: number
   /** Uso da Administração Tributária Municipal */
   xOutInf: string
+  /** Versão da calculadora de IBS/CBS usada pela SEFIN */
+  verCalcIBSCBS?: string
+  /** Emissão por representação do emitente (`emitRepres`) */
+  emitRepres?: { indRepresentacao?: string; CNPJ?: string; CPF?: string }
   emit?: EmitSchema
   DPS?: DpsSchema
   /** Valores calculados pela SEFIN (alíquota aplicada, ISSQN, base de cálculo) */
@@ -383,6 +445,7 @@ export interface TomadorSchema {
   NIF: string
   /** Motivo para não informação do NIF (<cNaoNIF>) — tomador estrangeiro sem NIF */
   cNaoNIF: string
+  CAEPF?: string
   IM: string
   xNome: string
   /** Endereço extraído de <end>/<endNac> (ou <end>/<endExt> para estrangeiro) */
@@ -419,7 +482,15 @@ export interface DpsSchema {
     tpEmit: number
     cLocEmi: string
     subst?: { chSubstda: string; cMotivo: string; xMotivo: string }
-    prest?: EmitSchema
+    cMotivoEmisTI?: string
+    chNFSeRej?: string
+    finNFSe?: string
+    /** `0` = destinatário é o tomador; `1` = ver `dest` */
+    indDest?: string
+    dest?: TomadorSchema
+    /** Grupo IBS/CBS declarado, com os nomes do XSD */
+    IBSCBS?: IbsCbsDeclaradoSchema
+    prest?: TomadorSchema & Pick<EmitSchema, 'regTrib'>
     toma?: TomadorSchema
     interm?: TomadorSchema
     serv?: {
@@ -429,12 +500,36 @@ export interface DpsSchema {
       cNBS: string
       cIntContrib: string
       cLocPrestacao: string
+      cPaisPrestacao?: string
+      comExt?: ComercioExteriorData
+      obra?: { inscImobFisc?: string; cObra?: string; cCIB?: string; end?: EnderecoSimplesSchema }
+      atvEvento?: { xNome: string; dtIni: string; dtFim: string; cMun?: string; idAtvEvt?: string; end?: EnderecoSimplesSchema }
+      gItemPed?: InformacaoComplementarData['gItemPed']
       xInfComp: string
       idDocTec: string
       docRef: string
       xPed: string
     }
     valores?: ValoresDpsSchema
+  }
+}
+
+/** Endereço de obra e de evento: CEP **ou** endExt */
+export interface EnderecoSimplesSchema {
+  CEP?: string
+  endExt?: { cEndPost: string; xCidade: string; xEstProvReg: string }
+  xLgr: string
+  nro: string
+  xCpl?: string
+  xBairro: string
+}
+
+/** `IBSCBS` da DPS como está no XML: crédito presumido, tributação regular e diferimento ficam em `gIBSCBS` */
+export type IbsCbsDeclaradoSchema = Omit<IbsCbsData, 'valores'> & {
+  valores?: {
+    trib?: Pick<IbsCbsData['valores']['trib'], 'CST' | 'cClassTrib'> & {
+      gIBSCBS?: Pick<IbsCbsData['valores']['trib'], 'cCredPres' | 'gTribRegular' | 'gDif'>
+    }
   }
 }
 
@@ -445,6 +540,8 @@ export interface ValoresNfseSchema {
   pAliqAplic: number
   vISSQN: number
   vLiq: number
+  /** Tipo do benefício municipal: 1 isenção, 2 redução em %, 3 redução em R$, 4 alíquota diferenciada */
+  tpBM?: string
   vCalcBM: number
   vCalcDR: number
   vTotalRet: number
@@ -466,6 +563,8 @@ export interface ValoresDpsSchema {
   pDR: number
   /** Valor monetário de dedução/redução */
   vDR: number
+  /** Ajuste da base de cálculo (v1.02) */
+  vAjusteBC?: AjusteBCData
   tribISSQN: string
   cPaisResult: string
   tpImunidade: string
@@ -489,12 +588,41 @@ export interface ValoresDpsSchema {
   pTotTribFed: number
   pTotTribEst: number
   pTotTribMun: number
+  vTotTrib?: { vTotTribFed: number; vTotTribEst: number; vTotTribMun: number }
+  pTotTribSN?: number
+  indTotTrib?: string
 }
 
 export interface IBSCBSSchema {
   cLocalidadeIncid: string
   xLocalidadeIncid: string
   pRedutor: number
+  /** Grupo `valores` completo, com os nomes do XSD. Ausente quando não há base (ex.: exportação) */
+  valores?: {
+    vBC?: number
+    vCalcAjusteBCLocImoveis?: number
+    vCalcAjusteBCIBSCBS?: number
+    uf?: { pIBSUF: number; pRedAliqUF?: number; pAliqEfetUF: number }
+    mun?: { pIBSMun: number; pRedAliqMun?: number; pAliqEfetMun: number }
+    fed?: { pCBS: number; pRedAliqCBS?: number; pAliqEfetCBS: number }
+  }
+  /** Grupo `totCIBS` completo, com os nomes do XSD */
+  totCIBS?: {
+    vTotNF: number
+    gIBS?: {
+      vIBSTot: number
+      gIBSCredPres?: { pCredPresIBS: number; vCredPresIBS: number }
+      gIBSUFTot?: { vDifUF?: number; vIBSUF: number }
+      gIBSMunTot?: { vDifMun?: number; vIBSMun: number }
+    }
+    gCBS?: { gCBSCredPres?: { pCredPresCBS: number; vCredPresCBS: number }; vDifCBS?: number; vCBS: number }
+    gTribRegular?: {
+      pAliqEfeRegIBSUF: number; vTribRegIBSUF: number
+      pAliqEfeRegIBSMun: number; vTribRegIBSMun: number
+      pAliqEfeRegCBS: number; vTribRegCBS: number
+    }
+    gTribCompraGov?: { pIBSUF: number; vIBSUF: number; pIBSMun: number; vIBSMun: number; pCBS: number; vCBS: number }
+  }
   vBC: number
   pIBSUF: number
   pAliqEfetUF: number

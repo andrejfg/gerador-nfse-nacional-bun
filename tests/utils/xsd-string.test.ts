@@ -48,7 +48,7 @@ describe('normalizeXsString', () => {
   })
 
   test('só faz trim e corte', () => {
-    expect(normalizeXsString(' 13332-7663 ', TS_CODIGO_END_POSTAL_MAX)).toBe('13332-7663')
+    expect(normalizeXsString(' 00000-0000 ', TS_CODIGO_END_POSTAL_MAX)).toBe('00000-0000')
   })
 })
 

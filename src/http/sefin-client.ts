@@ -19,6 +19,8 @@ import { decompressXml } from '../crypto/xml-signer.js'
 import { parseNfseXml } from '../xml/nfse-parser.js'
 import { loadCertificate, resolveCertSource } from '../crypto/certificate.js'
 
+const DEFAULT_TIMEOUT_MS = 60_000
+
 function isBunRuntime(): boolean {
   return typeof process !== 'undefined'
     && process.versions != null
@@ -42,20 +44,24 @@ export class SefinClient {
   /**
    * Requisição HTTPS com certificado de cliente (mTLS).
    * Bun e Node divergem na API suportada pelo fetch global.
+   * O certificado do servidor é sempre verificado. CA privada (proxy corporativo,
+   * endpoint próprio): use a variável `NODE_EXTRA_CA_CERTS`.
    */
   private async mtlsFetch(
     urlStr: string,
     opts: { method: string; headers: Record<string, string>; body?: string },
   ): Promise<Response> {
+    const signal = AbortSignal.timeout(this.context.timeoutMs ?? DEFAULT_TIMEOUT_MS)
     if (this.bunMtls) {
       type BunMtlsInit = RequestInit & {
-        tls: { key: string; cert: string; rejectUnauthorized: boolean }
+        tls: { key: string; cert: string }
       }
       return fetch(urlStr, {
         method: opts.method,
         headers: opts.headers,
         body: opts.body,
-        tls: { key: this.tlsKey, cert: this.tlsCert, rejectUnauthorized: false },
+        tls: { key: this.tlsKey, cert: this.tlsCert },
+        signal,
       } as BunMtlsInit)
     }
 
@@ -72,11 +78,12 @@ export class SefinClient {
           headers: opts.headers,
           key: this.tlsKey,
           cert: this.tlsCert,
-          rejectUnauthorized: false,
+          signal,
         },
         (incoming) => {
           const chunks: Buffer[] = []
           incoming.on('data', (chunk: Buffer) => { chunks.push(chunk) })
+          incoming.on('error', reject) // conexão caiu ou expirou no meio da resposta
           incoming.on('end', () => {
             const text = Buffer.concat(chunks).toString('utf8')
             const status = incoming.statusCode ?? 0
@@ -117,13 +124,17 @@ export class SefinClient {
     }
   }
 
-  /** HEAD /dps/{id} — verifica existência sem retornar chave de acesso. */
+  /**
+   * HEAD /dps/{id} — verifica existência sem retornar chave de acesso.
+   * Só 404 significa "não existe"; qualquer outra falha é lançada, para que o
+   * chamador não reemita uma nota por causa de uma queda de rede.
+   */
   async verificarDps(idDps: string): Promise<boolean> {
-    try {
-      const id = idDps.replace(/^DPS/, '')
-      const res = await this.mtlsFetch(`${this.baseUrl}/dps/${id}`, { method: 'HEAD', headers: {} })
-      return res.ok
-    } catch { return false }
+    const id = idDps.replace(/^DPS/, '')
+    const res = await this.mtlsFetch(`${this.baseUrl}/dps/${id}`, { method: 'HEAD', headers: {} })
+    if (res.status === 404) return false
+    if (!res.ok) throw new NfseApiError(`Erro ${res.status}: ${res.statusText}`, res.status, '')
+    return true
   }
 
   async registrarEvento(chaveAcesso: string, eventoXmlGZipB64: string): Promise<RegistroEventoResponse> {
@@ -154,11 +165,6 @@ export class SefinClient {
     }
 
     return result
-  }
-
-  async downloadDanfse(chaveAcesso: string): Promise<string> {
-    const data = await this.get(`/nfse/${chaveAcesso}/pdf`) as Record<string, unknown>
-    return String(data?.['pdf'] ?? data?.['danfse'] ?? '')
   }
 
   /** GET /nfse/{chaveAcesso}/eventos */
