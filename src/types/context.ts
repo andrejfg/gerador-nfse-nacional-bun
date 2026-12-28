@@ -29,6 +29,9 @@ export interface NfseContext {
   /** Endpoint customizado (sobrescreve o padrão do SEFIN) */
   endpoint?: Endpoint
 
+  /** Endereço base do ADN (distribuição de documentos e parâmetros municipais). */
+  endpointAdn?: Endpoint
+
   /**
    * Tempo máximo de cada requisição, em ms (padrão: 60000). Se a emissão expirar,
    * a nota pode ter sido criada: use `consultarDps` antes de reenviar.

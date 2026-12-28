@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test'
-import { resolveBaseUrl } from '../../src/utils/endpoint-resolver.js'
+import { resolveAdnUrl, resolveBaseUrl } from '../../src/utils/endpoint-resolver.js'
 import { TipoAmbiente } from '../../src/types/enums.js'
 import type { NfseContext } from '../../src/types/context.js'
 
@@ -40,5 +40,13 @@ describe('resolveBaseUrl', () => {
   test('codigoMunicipio não altera o endpoint', () => {
     expect(resolveBaseUrl({ ...BASE, codigoMunicipio: '9999999' }))
       .toBe('https://sefin.nfse.gov.br/v2')
+  })
+})
+
+describe('resolveAdnUrl', () => {
+  test('segue o ambiente e aceita endereço próprio', () => {
+    expect(resolveAdnUrl(BASE)).toBe('https://adn.nfse.gov.br')
+    expect(resolveAdnUrl({ ...BASE, ambiente: TipoAmbiente.Homologacao })).toBe('https://adn.producaorestrita.nfse.gov.br')
+    expect(resolveAdnUrl({ ...BASE, endpointAdn: { producao: 'https://a.example.com', homologacao: '' } })).toBe('https://a.example.com')
   })
 })

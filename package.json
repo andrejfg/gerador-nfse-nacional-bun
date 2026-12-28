@@ -64,8 +64,8 @@
   "scripts": {
     "start": "bun src/index.ts",
     "example": "bun examples/run.ts",
-    "test": "bun test tests/crypto tests/data tests/utils tests/validator tests/xml tests/danfe",
-    "test:coverage": "bun test --coverage tests/crypto tests/data tests/utils tests/validator tests/xml tests/danfe",
+    "test": "bun test tests/crypto tests/data tests/service tests/utils tests/validator tests/xml tests/danfe",
+    "test:coverage": "bun test --coverage tests/crypto tests/data tests/service tests/utils tests/validator tests/xml tests/danfe",
     "test:e2e": "bun test tests/e2e/integration.test.ts",
     "test:node-mtls": "bun run build && node tests/http/sefin-client-node-mtls.test.mjs",
     "typecheck": "bun tsc --noEmit",

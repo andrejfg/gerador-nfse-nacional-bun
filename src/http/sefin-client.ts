@@ -14,7 +14,8 @@ import type {
   ConsultaDpsResponse,
   RegistroEventoResponse,
 } from '../types/dtos.js'
-import { resolveBaseUrl } from '../utils/endpoint-resolver.js'
+import type { DocumentoDistribuido, FiltroDistribuicao } from '../types/adn.js'
+import { resolveAdnUrl, resolveBaseUrl } from '../utils/endpoint-resolver.js'
 import { decompressXml } from '../crypto/xml-signer.js'
 import { parseNfseXml } from '../xml/nfse-parser.js'
 import { loadCertificate, resolveCertSource } from '../crypto/certificate.js'
@@ -29,6 +30,9 @@ function isBunRuntime(): boolean {
 
 export class SefinClient {
   private baseUrl: string
+  private adnUrl: string
+  /** CNPJ do titular (o CN do e-CNPJ é `RAZAO SOCIAL:CNPJ`). Ausente em e-CPF. */
+  private cnpjCertificado?: string
   private tlsKey: string
   private tlsCert: string
   private readonly bunMtls: boolean
@@ -36,6 +40,8 @@ export class SefinClient {
   constructor(private context: NfseContext) {
     this.baseUrl = resolveBaseUrl(context).replace(/\/$/, '')
     const cert = loadCertificate(resolveCertSource(context), context.certificatePassword)
+    this.adnUrl = resolveAdnUrl(context).replace(/\/$/, '')
+    this.cnpjCertificado = cert.commonName.match(/:([0-9A-Z]{12}\d{2})$/)?.[1]
     this.tlsKey = cert.privateKeyPem
     this.tlsCert = cert.certificatePem
     this.bunMtls = isBunRuntime()
@@ -167,31 +173,51 @@ export class SefinClient {
     return result
   }
 
-  /** GET /nfse/{chaveAcesso}/eventos */
-  async listarEventos(chaveAcesso: string): Promise<unknown[]> {
-    const data = await this.get(`/nfse/${chaveAcesso}/eventos`)
-    return Array.isArray(data) ? data : ((data as Record<string, unknown>)?.['eventos'] as unknown[] ?? [])
-  }
-
-  /** GET /nfse/{chaveAcesso}/eventos/{tipoEvento} */
-  async listarEventosPorTipo(chaveAcesso: string, tipoEvento: number): Promise<unknown[]> {
-    const data = await this.get(`/nfse/${chaveAcesso}/eventos/${tipoEvento}`)
-    return Array.isArray(data) ? data : ((data as Record<string, unknown>)?.['eventos'] as unknown[] ?? [])
-  }
-
   /** GET /nfse/{chaveAcesso}/eventos/{tipoEvento}/{numSeqEvento} */
   async consultarEvento(chaveAcesso: string, tipoEvento: number, numSeqEvento: number): Promise<unknown> {
     return this.get(`/nfse/${chaveAcesso}/eventos/${tipoEvento}/${numSeqEvento}`)
   }
 
-  /** GET /parametros_municipais/{codigoMunicipio}/convenio */
-  async consultarParametrosConvenio(codMunicipio: string): Promise<unknown> {
-    return this.get(`/parametros_municipais/${codMunicipio}/convenio`)
+  /**
+   * GET /contribuintes/DFe/{NSU} — documentos com NSU maior que `ultimoNsu`, até 50 por
+   * chamada. Lista vazia quando não há mais nada.
+   */
+  async distribuir(ultimoNsu: number, filtro: FiltroDistribuicao = {}): Promise<DocumentoDistribuido[]> {
+    // Sem cnpjConsulta, o ADN recusa e-CNPJ válido sem dizer o motivo (visto em dez/2026).
+    const cnpj = filtro.cnpjConsulta ?? (filtro.cpfConsulta ? undefined : this.cnpjCertificado)
+    const query = new URLSearchParams({
+      ...(cnpj && { cnpjConsulta: cnpj }),
+      ...(filtro.cpfConsulta && { cpfConsulta: filtro.cpfConsulta }),
+      lote: 'true',
+    })
+    return lerLote(await this.getAdn(`/contribuintes/DFe/${ultimoNsu}?${query}`))
   }
 
-  /** GET /parametros_municipais/{codigoMunicipio}/{codigoServico} */
-  async consultarAliquota(codMunicipio: string, codServico: string): Promise<unknown> {
-    return this.get(`/parametros_municipais/${codMunicipio}/${codServico}`)
+  /** GET /contribuintes/NFSe/{chaveAcesso}/Eventos — a resposta também traz a própria nota. */
+  async distribuirPorChave(chaveAcesso: string): Promise<DocumentoDistribuido[]> {
+    return lerLote(await this.getAdn(`/contribuintes/NFSe/${chaveAcesso}/Eventos`))
+  }
+
+  /** GET /contribuintes/DFe/PrimeiroNSU/{data} */
+  async primeiroNsu(data: string): Promise<number | undefined> {
+    const res = await this.getAdn<{ PrimeiroNSU?: number }>(`/contribuintes/DFe/PrimeiroNSU/${data}`)
+    return res.PrimeiroNSU ?? undefined
+  }
+
+  /** GET /parametrizacao/{codigoMunicipio}/{...partes} */
+  async consultarParametros<T>(codMunicipio: string, ...partes: string[]): Promise<T> {
+    return this.getAdn(`/parametrizacao/${[codMunicipio, ...partes].map(encodeURIComponent).join('/')}`)
+  }
+
+  /** No ADN, 404 com JSON é "nada encontrado"; sem JSON, é rota errada ou serviço fora do ar. */
+  private async getAdn<T>(path: string): Promise<T> {
+    const res = await this.mtlsFetch(`${this.adnUrl}${path}`, { method: 'GET', headers: { 'Accept': 'application/json' } })
+    const text = await res.text()
+    let json: RespostaAdn | undefined
+    try { json = JSON.parse(text) } catch { /* tratado abaixo */ }
+    if (json && (res.ok || res.status === 404)) return json as T
+    const motivo = json?.Erros?.map(e => `${e.Codigo}: ${e.Descricao}`).join('; ') || json?.mensagem || res.statusText
+    throw new NfseApiError(`Erro ${res.status} no ADN: ${motivo}`, res.status, text)
   }
 
   private async post(path: string, body: unknown): Promise<unknown> {
@@ -284,13 +310,41 @@ export class SefinClient {
         if (!result.cStat && schema.infNFSe?.cStat)   result.cStat   = String(schema.infNFSe.cStat)
         if (!result.xMotivo && schema.infNFSe?.xMotivo) result.xMotivo = String(schema.infNFSe.xMotivo)
       } catch { /* mantém o que tiver */ }
-      // Fallback: se o XML chegou, a nota existe e está ativa
+      // Fallback: se o XML chegou, a nota existe (pode estar cancelada: ver consultarEventos)
       if (!result.cStat)   result.cStat   = '100'
-      if (!result.xMotivo) result.xMotivo = 'NFS-e ativa'
+      if (!result.xMotivo) result.xMotivo = 'NFS-e localizada'
     }
 
     return result
   }
+}
+
+interface RespostaAdn {
+  mensagem?: string | null
+  Erros?: { Codigo?: string; Descricao?: string }[] | null
+  LoteDFe?: {
+    NSU: number
+    ChaveAcesso: string
+    TipoDocumento: string
+    ArquivoXml: string
+    DataHoraGeracao: string
+  }[] | null
+}
+
+function lerLote(res: RespostaAdn): Promise<DocumentoDistribuido[]> {
+  return Promise.all((res.LoteDFe ?? []).map(async d => {
+    const xml = await decompressXml(d.ArquivoXml)
+    // O ADN manda o tipo do evento por nome; o código, o mesmo de `TipoEvento`, está no XML.
+    const evento = d.TipoDocumento === 'EVENTO' ? xml.match(/<e(\d{6})[\s>/]/)?.[1] : undefined
+    return {
+      nsu: d.NSU,
+      chaveAcesso: d.ChaveAcesso,
+      tipoDocumento: d.TipoDocumento,
+      ...(evento && { tipoEvento: Number(evento) }),
+      dataHoraGeracao: d.DataHoraGeracao,
+      xml,
+    }
+  }))
 }
 
 export class NfseApiError extends Error {

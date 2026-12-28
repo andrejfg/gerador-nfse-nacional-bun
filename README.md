@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 SDK TypeScript para emitir **NFS-e Nacional** pela API SEFIN do governo federal.
-Monta, valida, assina e envia a DPS, consulta e cancela notas e gera a DANF-Se.
+Monta, valida, assina e envia a DPS, consulta, lista e cancela notas e gera a DANF-Se.
 
 ```
 DpsData → XML da DPS → XMLDSig (RSA-SHA256) → GZip+Base64 → SEFIN → NFS-e → DANF-Se
@@ -16,6 +16,7 @@ DpsData → XML da DPS → XMLDSig (RSA-SHA256) → GZip+Base64 → SEFIN → NF
 - **Exportação de serviço**, tomador estrangeiro com ou sem NIF.
 - **Todos os grupos do XSD 1.02**: obra, evento, substituição, destinatário, deduções,
   benefício municipal, imóveis, condomínio e bens móveis.
+- **Listagem de notas** emitidas e recebidas, e parâmetros dos municípios, pelo ADN.
 - **DANFSe v2.1** (NT 008) em HTML ou PDF, com prévia antes da emissão.
 - **Node.js ≥ 18** e **Bun ≥ 1.0**, em ESM e CommonJS, com tipos incluídos.
 
@@ -27,6 +28,9 @@ DpsData → XML da DPS → XMLDSig (RSA-SHA256) → GZip+Base64 → SEFIN → NF
 - [Instalação](#instalação)
 - [Início rápido](#início-rápido)
 - [Consultar e cancelar](#consultar-e-cancelar)
+- [Listar notas](#listar-notas)
+- [Copiar ou substituir uma nota](#copiar-ou-substituir-uma-nota)
+- [Parâmetros municipais](#parâmetros-municipais)
 - [DANF-Se](#danf-se)
 - [IBS/CBS](#ibscbs)
 - [Tomador no exterior](#tomador-no-exterior)
@@ -205,6 +209,72 @@ await service.registrarEvento({
 })
 ```
 
+## Listar notas
+
+```typescript
+const { notas, ultimoNsu } = await service.listarNotas()
+
+const dezembro = notas.filter(n =>
+  !n.cancelada && n.nfse?.infNFSe?.DPS?.infDPS.dCompet?.startsWith('2026-12'))
+```
+
+Traz as notas emitidas **e recebidas** pelo CNPJ do certificado, inclusive as feitas no
+portal. Cada uma vem com `xml`, `nfse` (o XML lido) e `cancelada`.
+
+- A API entrega os documentos em ordem de chegada (NSU), sem filtro de data. Guarde
+  `ultimoNsu` e passe `listarNotas({ desdeNsu })` para buscar só as novidades.
+- `cancelada` considera só os eventos lidos na mesma chamada. Em busca incremental,
+  aplique também os `eventos` devolvidos às notas que você já guardou.
+- Uma nota recém-emitida pode demorar a aparecer.
+- Para volume alto, use `distribuir(ultimoNsu)` e grave cada lote de até 50 documentos.
+- Outro CNPJ (`cnpjConsulta`) só com a mesma raiz ou com procuração na Receita Federal.
+
+## Copiar ou substituir uma nota
+
+`parseDpsData` lê a DPS de uma nota, do layout 1.01 ou 1.02, no formato de `emitir`:
+
+```typescript
+const { nfse } = await service.consultar(chaveAcesso)
+const dps = parseDpsData(nfse!.originalXml!)
+const numeroDps = proximoNumero() // a sua numeração
+
+Object.assign(dps.infDps, {
+  id: generateDpsId(cnpjPrestador, dps.infDps.codigoLocalEmissao, '001', numeroDps),
+  serie: '001',
+  numeroDps,
+  tipoAmbiente: TipoAmbiente.Homologacao,
+  dataEmissao: formatDhEmissao(),
+  dataCompetencia: formatDataCompetencia(),
+  chaveNfseRejeitada: undefined,
+  substituicao: undefined,
+})
+await service.emitir(dps)
+```
+
+Para **substituir**, preencha `substituicao`. A SEFIN cancela a nota antiga ao autorizar
+a nova, sem evento separado, e devolve `cStat` `'101'` em vez de `'100'`:
+
+```typescript
+dps.infDps.substituicao = { chSubstda: chaveAcesso, cMotivo: MotivoSubstituicao.Outros, xMotivo: 'Descrição do motivo' }
+```
+
+Antes de enviar uma cópia, confira:
+
+- `camposPerdidos(xml)`: lista o que a nota tinha e o layout 1.02 não aceita mais, como
+  deduções (`vDR`). Uma dedução perdida muda o imposto.
+- Descontos e retenções em reais não acompanham uma mudança de valor.
+
+## Parâmetros municipais
+
+```typescript
+const { servicos } = await service.consultarServicos('3106200', '2026-12-01')
+const { aliquotas, mensagem } = await service.consultarAliquota('3106200', '010201001', '2026-12-01')
+```
+
+O código do serviço tem 9 dígitos: `cTribNac` (6) e `cTribMun` (3), os dois devolvidos por
+`consultarServicos`. Quando o município não cadastrou o dado, ele vem `null` e `mensagem`
+explica.
+
 ## DANF-Se
 
 ```typescript
@@ -325,13 +395,14 @@ normalizeTsString('Łódź', TS_BAIRRO_MAX) // 'Lódz'
 | `certificatePassword` | senha do certificado |
 | `codigoMunicipio` | código IBGE do prestador (opcional, não altera o endpoint) |
 | `endpoint` | `{ producao, homologacao }`, substitui os endereços padrão |
+| `endpointAdn` | idem, para o ADN (listagem e parâmetros municipais) |
 | `timeoutMs` | limite de cada requisição em ms (padrão 60000) |
 | `debug` | grava o XML enviado em `debug/` e registra respostas no console |
 
-| Ambiente | Endpoint padrão |
-|---|---|
-| Produção | `https://sefin.nfse.gov.br/v2` |
-| Homologação | `https://sefin.producaorestrita.nfse.gov.br/sefinNacional` |
+| Ambiente | SEFIN | ADN |
+|---|---|---|
+| Produção | `https://sefin.nfse.gov.br/v2` | `https://adn.nfse.gov.br` |
+| Homologação | `https://sefin.producaorestrita.nfse.gov.br/sefinNacional` | `https://adn.producaorestrita.nfse.gov.br` |
 
 O certificado do servidor é sempre verificado. Para CA privada ou proxy corporativo,
 use a variável de ambiente `NODE_EXTRA_CA_CERTS`.
@@ -354,11 +425,19 @@ use a variável de ambiente `NODE_EXTRA_CA_CERTS`.
 | `verificarDps(idDps)` | `true` se existe, `false` em 404; lança erro nas demais falhas |
 | `cancelar(evento)` | Registra o cancelamento, com consulta prévia |
 | `registrarEvento(evento)` | Registra qualquer um dos 16 eventos do layout |
-| `consultarEventos(chave)` | Lista os eventos da nota |
-| `consultarEventosPorTipo(chave, tipo)` | Lista os eventos de um tipo |
-| `consultarEvento(chave, tipo, seq?)` | Consulta um evento |
-| `consultarAliquota(codMun, codServ)` | Parâmetros do serviço no município |
-| `consultarConvenio(codMun)` | Parâmetros do convênio do município |
+| `consultarEventos(chave, tipo?)` | Lista os eventos da nota, de todos os tipos ou de um |
+| `consultarEvento(chave, tipo, seq?)` | Consulta um evento direto na SEFIN |
+| `listarNotas({ desdeNsu?, cnpjConsulta?, cpfConsulta? }?)` | Notas emitidas e recebidas, com `cancelada` |
+| `distribuir(ultimoNsu, filtro?)` | Um lote de até 50 notas e eventos |
+| `primeiroNsu(data)` | Primeiro NSU do dia, ou `undefined` |
+| `consultarConvenio(codMun)` | Adesão do município ao Sistema Nacional |
+| `consultarServicos(codMun, competencia)` | Serviços do município, com código e alíquota |
+| `consultarAliquota(codMun, codServ, competencia)` | Alíquota vigente do serviço |
+| `consultarHistoricoAliquotas(codMun, codServ)` | Alíquotas anteriores |
+| `consultarRegimesEspeciais(codMun, codServ, competencia)` | Regimes especiais do serviço |
+| `consultarBeneficio(codMun, numero, competencia)` | Benefício municipal |
+| `consultarRetencoes(codMun, competencia)` | Regras de retenção do ISSQN |
+| `consultarExcecoesRetencao(codMun, competencia)` | Exceções às regras de retenção |
 
 ### `DanfeService`
 
@@ -377,7 +456,7 @@ use a variável de ambiente `NODE_EXTRA_CA_CERTS`.
 | `DpsValidationError` | DPS inválida; `.errors` lista os problemas |
 | `NfseNaoEncontradaError` | Nota não localizada ao cancelar |
 | `NfseJaCanceladaError` | Nota já cancelada (`E0840`) |
-| `NfseApiError` | Erro HTTP da SEFIN; veja `.statusCode` e `.body` |
+| `NfseApiError` | Erro HTTP da SEFIN ou do ADN; veja `.statusCode` e `.body` |
 
 ### Utilitários
 
@@ -392,6 +471,8 @@ use a variável de ambiente `NODE_EXTRA_CA_CERTS`.
 | `normalizeCnpj` | Remove a máscara e preserva letras |
 | `parseNfseXml(xml)` | XML da NFS-e em objeto |
 | `parseDpsXml(xml)` | XML da DPS em objeto |
+| `parseDpsData(xml)` | XML da NFS-e ou DPS em `DpsData`, para reemitir |
+| `camposPerdidos(xml)` | Campos do XML que não existem mais no layout 1.02 |
 | `buildDpsXml(dps)` | XML da DPS sem assinatura |
 
 > `generateNumDps()` serve para testes. Em produção, controle a numeração por
@@ -493,6 +574,8 @@ ao criar uma release `vX.Y.Z`.
 ## Referências
 
 - [Documentação técnica da NFS-e](https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica)
+- Swagger do ADN: [distribuição](https://adn.nfse.gov.br/contribuintes/docs/index.html) e
+  [parâmetros municipais](https://adn.nfse.gov.br/parametrizacao/docs/index.html)
 - [Swagger da SEFIN (homologação)](https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional/docs/index)
 - Projetos de referência: [nfse-php](https://github.com/nfse-nacional/nfse-php) e
   [direction-nfse-danfe](https://github.com/JairoMarques/direction-nfse-danfe)

@@ -13,6 +13,17 @@ const DEFAULT_ENDPOINTS = {
   homologacao: 'https://sefin.producaorestrita.nfse.gov.br/sefinNacional',
 }
 
+// Distribuição de documentos (/contribuintes) e parâmetros municipais (/parametrizacao).
+const ADN_ENDPOINTS = {
+  producao: 'https://adn.nfse.gov.br',
+  homologacao: 'https://adn.producaorestrita.nfse.gov.br',
+}
+
+export function resolveAdnUrl(context: NfseContext): string {
+  const endpoint = context.endpointAdn ?? ADN_ENDPOINTS
+  return context.ambiente === TipoAmbiente.Producao ? endpoint.producao : endpoint.homologacao
+}
+
 export function resolveBaseUrl(context: NfseContext): string {
   if (context.endpoint) {
     return context.ambiente === TipoAmbiente.Producao

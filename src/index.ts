@@ -22,6 +22,7 @@ export { buildPreviewSchema } from './danfe/preview-builder.js'
 // XML builders
 export { buildDpsXml } from './xml/dps-builder.js'
 export { buildPedRegEventoXml } from './xml/eventos-builder.js'
+export { camposPerdidos, parseDpsData } from './xml/dps-reader.js'
 export { parseNfseXml, parseDpsXml } from './xml/nfse-parser.js'
 export type { NfseSchema, InfNFSeSchema, DpsSchema as DpsXmlSchema } from './xml/nfse-parser.js'
 
