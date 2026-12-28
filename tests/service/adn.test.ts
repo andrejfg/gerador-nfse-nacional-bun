@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, test } from 'bun:test'
 import forge from 'node-forge'
 import { compressXml } from '../../src/crypto/xml-signer.js'
 import { NfseApiError } from '../../src/http/sefin-client.js'
-import { ContribuinteService } from '../../src/service/contribuinte-service.js'
+import { ContribuinteService, ListagemInterrompidaError } from '../../src/service/contribuinte-service.js'
 import { TipoAmbiente, TipoEvento } from '../../src/types/enums.js'
 
 const CNPJ = '12345678000195'
@@ -96,6 +96,14 @@ describe('listarNotas', () => {
       const service = servico(() => [status, { StatusProcessamento: 'REJEICAO', Erros: [{ Codigo: 'E2245', Descricao: 'Sem procuração' }] }])
       expect(await service.listarNotas().catch(e => e)).toMatchObject({ name: 'NfseApiError', statusCode: status })
     }
+  })
+
+  test('falha no meio lança com o que já foi lido, para retomar do último NSU', async () => {
+    const lote = [await nota(1, 1), await evento(2, 1, 101101)]
+    const erro = await servico(url => url.includes('DFe/0') ? [200, { LoteDFe: lote }] : [429, { mensagem: 'Muitas requisições' }]).listarNotas().catch(e => e)
+    expect(erro).toBeInstanceOf(ListagemInterrompidaError)
+    expect(erro.cause).toMatchObject({ name: 'NfseApiError', statusCode: 429 })
+    expect(erro.parcial).toMatchObject({ notas: [{ nsu: 1, cancelada: true }], eventos: [{ nsu: 2 }], ultimoNsu: 2 })
   })
 
   test('arquivo ilegível vem sem xml e não retém o lote', async () => {

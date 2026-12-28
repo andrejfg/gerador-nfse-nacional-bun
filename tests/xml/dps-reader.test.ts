@@ -33,6 +33,7 @@ describe('parseDpsData', () => {
     expect(modo(com('1.01', '4'))).toBe('3')
     expect(modo(com('1.02', '4'))).toBe('4')
     expect(() => modo(com('1.01', '3'))).toThrow('não existe mais')
+    expect(() => camposPerdidos(com('1.01', '3'))).toThrow('não existe mais')
   })
 
   test('na 1.01, finalidade e CST vêm de dentro do IBSCBS', () => {

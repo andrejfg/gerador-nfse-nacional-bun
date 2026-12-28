@@ -44,6 +44,8 @@ function folhas(v: No, nome = ''): string[] {
  * Campos da DPS original que `parseDpsData` não leva para a nova, como `campo=valor`.
  * São os extintos ou alterados na 1.02 (ex.: `vServMoeda`, `vDR`). Confira antes de emitir
  * uma cópia: uma dedução perdida muda o imposto.
+ *
+ * @throws {Error} Nos mesmos casos de `parseDpsData`, inclusive `mdPrestacao` 3 da 1.01.
  */
 export function camposPerdidos(xml: string): string[] {
   const novos = folhas(lerDps(buildDpsXml(parseDpsData(xml))).infDPS)

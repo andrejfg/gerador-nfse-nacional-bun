@@ -137,26 +137,28 @@ export class ContribuinteService {
    * Lista as notas emitidas e recebidas pelo contribuinte, inclusive as feitas fora do SDK.
    * O ADN não filtra por data: percorre tudo a partir de `desdeNsu` (padrão: o início).
    * Para volume alto, use `distribuir` e grave cada lote.
+   *
+   * @throws {ListagemInterrompidaError} Se falhar depois do primeiro lote. O que já foi lido
+   * vem em `parcial`; retome com `desdeNsu: erro.parcial.ultimoNsu`.
    */
   async listarNotas(opcoes: FiltroDistribuicao & { desdeNsu?: number } = {}): Promise<ListaNotas> {
     const { desdeNsu = 0, ...filtro } = opcoes
     const documentos: DocumentoDistribuido[] = []
     let ultimoNsu = desdeNsu
     for (;;) {
-      const lote = await this.client.distribuir(ultimoNsu, filtro)
+      let lote: DocumentoDistribuido[]
+      try {
+        lote = await this.client.distribuir(ultimoNsu, filtro)
+      } catch (err) {
+        if (!documentos.length) throw err
+        throw new ListagemInterrompidaError(montarLista(documentos, ultimoNsu), err)
+      }
       const maior = Math.max(ultimoNsu, ...lote.map(d => d.nsu))
       if (maior === ultimoNsu) break
       documentos.push(...lote)
       ultimoNsu = maior
     }
-    const eventos = documentos.filter(d => d.tipoDocumento === 'EVENTO')
-    const canceladas = new Set(eventos.filter(e => CANCELAMENTOS.has(e.tipoEvento ?? 0)).map(e => e.chaveAcesso))
-    const notas = documentos.filter(d => d.tipoDocumento === 'NFSE').map(d => ({
-      ...d,
-      nfse: lerNota(d.xml),
-      cancelada: canceladas.has(d.chaveAcesso),
-    }))
-    return { notas, eventos, ultimoNsu }
+    return montarLista(documentos, ultimoNsu)
   }
 
   /** Um lote de até 50 documentos com NSU maior que `ultimoNsu`. Vazio quando acabou. */
@@ -213,6 +215,17 @@ const CANCELAMENTOS = new Set<number>([
   TipoEvento.CancelamentoPorOficio,
 ])
 
+function montarLista(documentos: DocumentoDistribuido[], ultimoNsu: number): ListaNotas {
+  const eventos = documentos.filter(d => d.tipoDocumento === 'EVENTO')
+  const canceladas = new Set(eventos.filter(e => CANCELAMENTOS.has(e.tipoEvento ?? 0)).map(e => e.chaveAcesso))
+  const notas = documentos.filter(d => d.tipoDocumento === 'NFSE').map(d => ({
+    ...d,
+    nfse: lerNota(d.xml),
+    cancelada: canceladas.has(d.chaveAcesso),
+  }))
+  return { notas, eventos, ultimoNsu }
+}
+
 /** Um XML ilegível não pode derrubar a listagem inteira. */
 function lerNota(xml: string | undefined): NfseSchema | undefined {
   try { return xml ? parseNfseXml(xml) : undefined } catch { return undefined }
@@ -267,5 +280,16 @@ export class NfseJaCanceladaError extends Error {
   override readonly name = 'NfseJaCanceladaError'
   constructor(public readonly chaveAcesso: string) {
     super(`NFS-e ja esta cancelada - chave: ${chaveAcesso}`)
+  }
+}
+
+/**
+ * Erro lançado quando `listarNotas` falha no meio. O erro original está em `cause`.
+ * Em `parcial`, `cancelada` pode estar desatualizada: o cancelamento pode vir em um lote não lido.
+ */
+export class ListagemInterrompidaError extends Error {
+  override readonly name = 'ListagemInterrompidaError'
+  constructor(public readonly parcial: ListaNotas, cause: unknown) {
+    super(`Listagem interrompida após o NSU ${parcial.ultimoNsu}: ${cause instanceof Error ? cause.message : String(cause)}`, { cause })
   }
 }

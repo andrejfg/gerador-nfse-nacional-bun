@@ -11,7 +11,7 @@
 export * from './types/index.js'
 
 // Services
-export { ContribuinteService, DpsValidationError, NfseNaoEncontradaError, NfseJaCanceladaError } from './service/contribuinte-service.js'
+export { ContribuinteService, DpsValidationError, NfseNaoEncontradaError, NfseJaCanceladaError, ListagemInterrompidaError } from './service/contribuinte-service.js'
 export { DanfeService } from './danfe/danfe-service.js'
 export type { DanfeResult, DanfeGenerateOptions, PreviewOptions, PreviewResult } from './danfe/danfe-service.js'
 export { DanfePreviewFormat } from './danfe/danfe-service.js'

@@ -227,6 +227,8 @@ arquivo ilegível, o documento vem sem `xml`, só com `nsu` e `chaveAcesso`.
 - `cancelada` considera só os eventos lidos na mesma chamada. Em busca incremental,
   aplique também os `eventos` devolvidos às notas que você já guardou.
 - Uma nota recém-emitida pode demorar a aparecer.
+- Se a API falhar no meio, `ListagemInterrompidaError` traz em `.parcial` o que já foi lido.
+  Retome com `desdeNsu: erro.parcial.ultimoNsu`.
 - Para volume alto, use `distribuir(ultimoNsu)` e grave cada lote de até 50 documentos.
 - Outro CNPJ (`cnpjConsulta`) só com a mesma raiz ou com procuração na Receita Federal.
 
@@ -457,6 +459,7 @@ use a variável de ambiente `NODE_EXTRA_CA_CERTS`.
 | `DpsValidationError` | DPS inválida; `.errors` lista os problemas |
 | `NfseNaoEncontradaError` | Nota não localizada ao cancelar |
 | `NfseJaCanceladaError` | Nota já cancelada (`E0840`) |
+| `ListagemInterrompidaError` | `listarNotas` falhou no meio; `.parcial` traz o que já foi lido e `.cause`, o erro |
 | `NfseApiError` | Erro HTTP da SEFIN ou do ADN; veja `.statusCode` e `.body` |
 
 ### Utilitários
