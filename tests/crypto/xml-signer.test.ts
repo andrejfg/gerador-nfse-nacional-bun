@@ -56,7 +56,7 @@ describe('decompressXml', () => {
   })
 
   test('preserva caracteres UTF-8 e acentuação brasileira', async () => {
-    const xml = `<servico>Prestação de serviços de TI — desenvolvimento ágil</servico>`
+    const xml = '<servico>Prestação de serviços de TI — desenvolvimento ágil</servico>'
     expect(await decompressXml(await compressXml(xml))).toBe(xml)
   })
 

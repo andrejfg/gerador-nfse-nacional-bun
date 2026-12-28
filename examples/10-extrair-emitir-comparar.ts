@@ -37,6 +37,9 @@ import {
   TipoSuspensao,
   MotivoEmissaoTomadorIntermediario,
   IndicadorTotalTributos,
+  type IndicadorConsumidorFinal,
+  type MotivoNaoNif,
+  type TipoOperacaoEnteGov,
   type DpsData,
 } from 'nfse-nacional'
 
@@ -399,6 +402,9 @@ function parseDpsXmlToDpsData(xml: string): DpsData {
       codigoLocalEmissao: String(infDps['cLocEmi'] ?? ''),
       motivoEmissao:    numOpt(infDps['cMotivoEmisTI']) as MotivoEmissaoTomadorIntermediario | undefined,
       chaveNfseRejeitada: str(infDps['chNFSeRej']),
+      // v1.02: em infDPS; v1.01: dentro de IBSCBS.
+      finNFSe:          (str(infDps['finNFSe']) ?? str(rec(infDps['IBSCBS'])?.['finNFSe'])) as DpsData['infDps']['finNFSe'],
+      indDest:          (str(infDps['indDest']) ?? str(rec(infDps['IBSCBS'])?.['indDest'])) as DpsData['infDps']['indDest'],
 
       prestador: parsePrestador(prest),
       tomador:   toma ? parseTomador(toma) : undefined,
@@ -451,7 +457,7 @@ function parseTomador(toma: Record<string, unknown>): DpsData['infDps']['tomador
     cnpj:         str(toma['CNPJ']),
     cpf:          str(toma['CPF']),
     nif:          str(toma['NIF']),
-    codigoNaoNif: str(toma['cNaoNIF']),
+    codigoNaoNif: str(toma['cNaoNIF']) as MotivoNaoNif | undefined,
     inscricaoMunicipal: str(toma['IM']),
     nome:         String(toma['xNome'] ?? ''),
     endereco:     parseEndereco(rec(toma['end'])),
@@ -570,21 +576,18 @@ function parseIbsCbs(ibs: Record<string, unknown> | undefined): DpsData['infDps'
   if (!ibs) return undefined
   const valores = rec(ibs['valores'])
   const tribInner = valores ? rec(valores['trib']) : undefined
-  const gi = tribInner ? rec(tribInner['gIBSCBS']) : undefined
-  if (!gi) return undefined
+  if (!tribInner) return undefined
+  // v1.02: CST/cClassTrib direto em trib; v1.01: dentro de trib/gIBSCBS.
+  const gi = rec(tribInner['gIBSCBS'])
   return {
-    finNFSe:  String(ibs['finNFSe'] ?? '0') as '0',
-    indFinal: str(ibs['indFinal']) as '0' | '1' | undefined,
+    indFinal: str(ibs['indFinal']) as IndicadorConsumidorFinal | undefined,
     cIndOp:   String(ibs['cIndOp'] ?? ''),
-    tpOper:   str(ibs['tpOper']) as '1' | '2' | '3' | '4' | '5' | undefined,
-    indDest:  String(ibs['indDest'] ?? '0') as '0' | '1',
+    tpOper:   str(ibs['tpOper']) as TipoOperacaoEnteGov | undefined,
     valores: {
       trib: {
-        gIBSCBS: {
-          CST:        String(gi['CST'] ?? ''),
-          cClassTrib: String(gi['cClassTrib'] ?? ''),
-          cCredPres:  str(gi['cCredPres']),
-        },
+        CST:        String(tribInner['CST'] ?? gi?.['CST'] ?? ''),
+        cClassTrib: String(tribInner['cClassTrib'] ?? gi?.['cClassTrib'] ?? ''),
+        cCredPres:  str(gi?.['cCredPres']),
       },
     },
   }

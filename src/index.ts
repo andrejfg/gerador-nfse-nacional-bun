@@ -22,8 +22,8 @@ export { buildPreviewSchema } from './danfe/preview-builder.js'
 // XML builders
 export { buildDpsXml } from './xml/dps-builder.js'
 export { buildPedRegEventoXml } from './xml/eventos-builder.js'
-export { parseNfseXml } from './xml/nfse-parser.js'
-export type { NfseSchema, InfNFSeSchema } from './xml/nfse-parser.js'
+export { parseNfseXml, parseDpsXml } from './xml/nfse-parser.js'
+export type { NfseSchema, InfNFSeSchema, DpsSchema as DpsXmlSchema } from './xml/nfse-parser.js'
 
 // Crypto
 export { loadCertificate, signWithKey } from './crypto/certificate.js'
@@ -31,7 +31,7 @@ export type { CertificateInfo } from './crypto/certificate.js'
 export { signXml, compressXml, decompressXml } from './crypto/xml-signer.js'
 
 // Utils
-export { formatCpf, formatCnpj, formatCep, formatTelefone, onlyDigits, isValidCpf, isValidCnpj } from './utils/cpf-cnpj.js'
+export { formatCpf, formatCnpj, formatCep, formatTelefone, onlyDigits, normalizeCnpj, isValidCpf, isValidCnpj } from './utils/cpf-cnpj.js'
 export {
   normalizeTsString,
   normalizeXsString,
@@ -71,6 +71,7 @@ export {
   InfDpsSchema,
   PrestadorSchema,
   TomadorSchema,
+  DestinatarioSchema,
   ServicoSchema,
   ValoresSchema,
   TributacaoSchema,

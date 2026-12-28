@@ -1,11 +1,11 @@
 /**
- * Validador de DPS — estrutura (Zod/XSD v1.01) + regras de negócio (SEFIN)
+ * Validador de DPS — estrutura (Zod/XSD v1.02) + regras de negócio (SEFIN)
  *
- * 1ª camada: schema Zod derivado do XSD v1.01 (campos obrigatórios, padrões, formatos)
+ * 1ª camada: schema Zod derivado do XSD v1.02 (campos obrigatórios, padrões, formatos)
  * 2ª camada: regras de negócio E0128/E0129 e regras 260, 276, 303, 307, 309
  */
 
-import { z } from 'zod'
+import type { z } from 'zod'
 import { DpsSchema } from './dps-schema.js'
 import { EmitenteDPS, MotivoNaoNif, TributacaoIssqn } from '../types/enums.js'
 import type { DpsData, InfDpsData, ValoresServicoData, ServicoData, TomadorData, TributacaoData, IbsCbsData } from '../types/dtos.js'
@@ -41,7 +41,7 @@ const CONSTRUCTION_CODES = new Set([
 
 /**
  * Valida um {@link DpsData} em duas camadas:
- * 1. Schema Zod (XSD v1.01): campos obrigatórios, formatos e padrões
+ * 1. Schema Zod (XSD v1.02): campos obrigatórios, formatos e padrões
  * 2. Regras de negócio: E0128/E0129, Regras 260, 276, 303, 307, 309
  *
  * @example
@@ -53,7 +53,7 @@ const CONSTRUCTION_CODES = new Set([
  * ```
  */
 export function validateDps(dps: DpsData): ValidationResult {
-  // 1ª camada: validação estrutural via Zod (XSD v1.01)
+  // 1ª camada: validação estrutural via Zod (XSD v1.02)
   const parsed = DpsSchema.safeParse(dps)
   if (!parsed.success) {
     return { isValid: false, errors: zodErrorsToMessages(parsed.error) }
@@ -156,13 +156,13 @@ function validateTributacao(tributacao: TributacaoData | undefined, errors: stri
     )
   }
 
-  // Exportação de serviço (tribISSQN = 3) exige cPaisResult no XSD, ainda não
-  // suportado pelo builder — rejeitamos em vez de emitir um DPS inválido.
-  if (issqn.tributacaoIssqn === TributacaoIssqn.ExportacaoServico) {
+  // XSD TCTribMunicipal: cPaisResult é "para o caso de Exportação de Serviço".
+  const exportacao = issqn.tributacaoIssqn === TributacaoIssqn.ExportacaoServico
+  if (exportacao !== Boolean(issqn.paisResultado)) {
     errors.push(
-      'tributacao.issqn.tributacaoIssqn = 3 (Exportação de serviço) ainda não é suportado: ' +
-      'a exportação exige o país de resultado (cPaisResult), não emitido pelo builder. ' +
-      'Use a situação 1, 2 ou 4 por enquanto.',
+      exportacao
+        ? 'tributacao.issqn.paisResultado (cPaisResult) é obrigatório quando tributacaoIssqn = 3 (Exportação de serviço).'
+        : 'tributacao.issqn.paisResultado (cPaisResult) só é aceito quando tributacaoIssqn = 3 (Exportação de serviço).',
     )
   }
 }
@@ -193,7 +193,7 @@ function validateServico(servico: ServicoData | undefined, errors: string[]): vo
 function validateIbsCbs(ibsCbs: IbsCbsData | undefined, errors: string[]): void {
   if (!ibsCbs) return
 
-  const { CST, cClassTrib } = ibsCbs.valores.trib.gIBSCBS
+  const { CST, cClassTrib } = ibsCbs.valores.trib
   const cst = IBS_CBS_CST_INDEX.get(CST)
 
   if (!cst) {

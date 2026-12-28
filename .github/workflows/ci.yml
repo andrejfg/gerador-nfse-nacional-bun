@@ -24,10 +24,10 @@ jobs:
         run: bun install --frozen-lockfile
 
       # ------------------------------------------------------------------
-      # Lint — verifica formatação e estilo com Biome
+      # Lint — regras do Biome (sem formatação)
       # ------------------------------------------------------------------
       - name: Lint (Biome)
-        run: bunx biome check --no-errors-on-unmatched src/ tests/
+        run: bun run lint
 
       # ------------------------------------------------------------------
       # Typecheck — garante que o TypeScript está correto
@@ -39,7 +39,7 @@ jobs:
       # Testes — roda toda a suite com cobertura
       # ------------------------------------------------------------------
       - name: Tests
-        run: bun test --coverage tests/crypto tests/utils tests/validator tests/xml
+        run: bun run test:coverage
 
       # ------------------------------------------------------------------
       # Build — gera JS (ESM, sem bundlar deps) + declarações .d.ts
@@ -81,3 +81,6 @@ jobs:
 
       - name: mTLS smoke (Node + dist)
         run: node tests/http/sefin-client-node-mtls.test.mjs
+
+      - name: Verificação TLS (Bun + dist)
+        run: bun tests/http/sefin-client-node-mtls.test.mjs

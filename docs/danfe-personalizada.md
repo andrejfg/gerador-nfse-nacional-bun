@@ -1,5 +1,15 @@
 # DANF-Se personalizada
 
+Os modelos seguem a NT SE/CGNFS-e nº 008 (v1.03.01). O renderer escolhe pelo código de
+tributação nacional:
+
+| `cTribNac` | Modelo | Arquivo |
+|---|---|---|
+| 99.02 a 99.05 (locações, condomínio e demais novos fatos geradores) | DANFSe Especial v1.0 | `danfe-especial.html` |
+| Demais | DANFSe v2.1 | `danfe.html` |
+
+`templatePath` substitui os dois.
+
 Como gerar uma DANF-Se com layout próprio (logotipo, cores, fontes, textos)
 usando um **template HTML customizado**.
 
@@ -55,158 +65,166 @@ const { html } = await danfe.previewFromDps(dps, {
 
 ## Placeholders disponíveis
 
-Use `{{NOME}}` no template. Valores ausentes viram `-`.
+Use `{{NOME}}` no template. Valores ausentes viram `-`. Valores monetários já vêm
+com `R$` e percentuais com ` %`.
 
-### Identificação
-
-| Placeholder | Conteúdo |
-|---|---|
-| `{{CHAVE_NFSE}}` | Chave de acesso da NFS-e |
-| `{{QRCODE_IMG}}` | `<img>` do QR Code (já vem com `src` data-URI) |
-| `{{MUN_HEADER}}` | Município/UF do emitente (cabeçalho) |
-| `{{NFSE_NUMERO}}` | Número da NFS-e |
-| `{{NFSE_NDFSE}}` | Número do DF-e |
-| `{{NFSE_COMPETENCIA}}` | Competência da NFS-e |
-| `{{NFSE_DH_PROC}}` | Data/hora de processamento |
-| `{{NFSE_DH_EMI}}` | Data/hora de emissão da DPS |
-| `{{DPS_NUMERO}}` | Número da DPS |
-| `{{DPS_SERIE}}` | Série da DPS |
-
-### Prestador
+### Cabeçalho e identificação
 
 | Placeholder | Conteúdo |
 |---|---|
-| `{{PREST_CNPJ}}` | CNPJ/CPF do prestador |
-| `{{PREST_XNOME}}` | Razão social / nome |
-| `{{PREST_XFANT}}` | Nome fantasia |
-| `{{PREST_IM}}` | Inscrição municipal |
-| `{{PREST_ENDERECO}}` | Logradouro, número, complemento, bairro |
-| `{{PREST_MUNICIPIO}}` | Município/UF |
-| `{{PREST_CEP}}` | CEP formatado |
-| `{{PREST_FONE}}` | Telefone formatado |
-| `{{PREST_EMAIL}}` | E-mail |
-| `{{PREST_REGIME}}` | Regime especial de tributação |
-| `{{PREST_SIMPNAC}}` | Opção pelo Simples Nacional |
+| `{{LOGO_IMG}}` | `<img>` da logomarca (veja `logoPath`) |
+| `{{CHAVE_NFSE}}` | Chave de acesso |
+| `{{QRCODE_IMG}}` | `<img>` do QR Code |
+| `{{MUN_HEADER}}` | Município e UF do emissor |
+| `{{NFSE_AMBGER}}` / `{{NFSE_TPAMB}}` | Ambiente gerador, tipo de ambiente |
+| `{{NFSE_NUMERO}}` / `{{NFSE_NDFSE}}` | Número da NFS-e, número do DF-e |
+| `{{NFSE_COMPETENCIA}}` | Competência |
+| `{{NFSE_DH_PROC}}` / `{{NFSE_DH_EMI}}` | Data e hora de emissão da NFS-e, da DPS |
+| `{{NFSE_EMITENTE}}` / `{{NFSE_SITUACAO}}` / `{{NFSE_FINALIDADE}}` | Quem emitiu, situação, finalidade |
+| `{{DPS_NUMERO}}` / `{{DPS_SERIE}}` | Número e série da DPS |
 
-### Tomador / Intermediário
+### Pessoas
 
-| Placeholder | Conteúdo |
+Mesmos campos para `PREST` (prestador), `TOMA` (tomador), `DEST` (destinatário) e
+`INTERM` (intermediário). Exemplo: `{{TOMA_XNOME}}`.
+
+| Sufixo | Conteúdo |
 |---|---|
-| `{{TOMA_CNPJ}}` | CNPJ/CPF do tomador |
-| `{{TOMA_XNOME}}` | Nome do tomador |
-| `{{TOMA_IM}}` | Inscrição municipal |
-| `{{TOMA_ENDERECO}}` | Endereço |
-| `{{TOMA_MUNICIPIO}}` | Município/UF |
-| `{{TOMA_CEP}}` | CEP formatado |
-| `{{TOMA_FONE}}` | Telefone |
-| `{{TOMA_EMAIL}}` | E-mail |
-| `{{INTERM_CNPJ}}` | CNPJ/CPF do intermediário |
-| `{{INTERM_XNOME}}` | Nome do intermediário |
+| `_CNPJ` | CNPJ, CPF, NIF ou motivo da falta de NIF |
+| `_IM` | Inscrição municipal |
+| `_XNOME` | Nome, até 77 caracteres |
+| `_FONE`, `_EMAIL` | Contato |
+| `_ENDERECO` | Logradouro, número, complemento e bairro |
+| `_MUNICIPIO` | Município / UF, ou cidade no exterior |
+| `_CEP` | Código IBGE / CEP, ou código postal seguido de `(ext)` |
+
+Só do prestador: `{{PREST_XFANT}}`, `{{PREST_SIMPNAC}}` e `{{PREST_REGAPUR}}` (regime de
+apuração pelo Simples Nacional).
 
 ### Serviço
 
 | Placeholder | Conteúdo |
 |---|---|
-| `{{SERVICO_CTRIBNAC}}` | Código + descrição da tributação nacional |
+| `{{SERVICO_CTRIBNAC}}` | Código de tributação nacional / municipal |
+| `{{SERVICO_XTRIB}}` | Descrição do código |
 | `{{SERVICO_XNS}}` | Código NBS |
-| `{{SERVICO_XCM}}` | Código de serviço municipal |
-| `{{SERVICO_XCLES}}` | Local da prestação (município/UF) |
-| `{{SERVICO_XPA}}` | País de prestação |
+| `{{SERVICO_LOCAL}}` | Local da prestação / UF / país |
 | `{{SERVICO_DESCRICAO}}` | Descrição do serviço |
+
+### Operações do DANFSe Especial
+
+Listas trazem um registro por linha, com até 5 imóveis, cobranças ou descontos e até 10
+bens móveis.
+
+| Placeholder | Conteúdo |
+|---|---|
+| `{{OPERACAO_CTRIBNAC}}` | Código de tributação nacional |
+| `{{OPERACAO_XTRIBNAC}}` / `{{OPERACAO_XNBS}}` | Descrição do código, da NBS |
+| `{{IMOVEIS_MUNICIPIO}}` / `{{IMOVEIS_VENCIMENTO}}` | Município do imóvel, vencimento |
+| `{{IMOVEIS_PCOPROPRIEDADE}}` / `{{IMOVEIS_VTOTAL}}` | Copropriedade, valor total |
+| `{{IMOVEIS_VDESCINCOND}}` / `{{IMOVEIS_VDESCCOND}}` | Descontos totais |
+| `{{IMOVEIS_CIB}}` / `{{IMOVEIS_INSCRICAO}}` | CIB ou endereço, inscrição imobiliária |
+| `{{BENS_NCM}}` / `{{BENS_DESCRICAO}}` / `{{BENS_QUANTIDADE}}` | Bens móveis |
+| `{{COND_VENCIMENTO}}` | Vencimento do condomínio |
+| `{{COND_TPCOBRANCA}}` / `{{COND_XCOBRANCA}}` / `{{COND_VCOBRANCA}}` | Cobranças |
+| `{{COND_TPDESCONTO}}` / `{{COND_XDESCONTO}}` / `{{COND_VDESCONTO}}` | Descontos |
 
 ### ISSQN
 
 | Placeholder | Conteúdo |
 |---|---|
-| `{{ISSQN_TPIMUNICIPAL}}` | Tipo de tributação ISSQN |
-| `{{ISSQN_CPAISRESULT}}` | País de resultado |
-| `{{ISSQN_CMUNICIPIO}}` | Município de incidência |
+| `{{ISSQN_TIPO}}` | Tipo de tributação |
+| `{{ISSQN_INCIDENCIA}}` | Município / UF / país da incidência |
 | `{{ISSQN_REGESPECIA}}` | Regime especial |
 | `{{ISSQN_TPIMUNIDADE}}` | Tipo de imunidade |
-| `{{ISSQN_TPSUSP_TEXT}}` | Exigibilidade suspensa (Sim/Não) |
-| `{{ISSQN_NPROCESSO}}` | Número do processo |
-| `{{ISSQN_NBM}}` | Número do benefício municipal |
-| `{{ISSQN_VSERVICO}}` | Valor do serviço |
-| `{{ISSQN_VDESCINCOND}}` | Desconto incondicional |
-| `{{ISSQN_VDEDUCOES}}` | Deduções/reduções |
-| `{{ISSQN_VBASE}}` | Base de cálculo |
-| `{{ISSQN_PALIQ}}` | Alíquota |
-| `{{ISSQN_RET}}` | Retenção do ISSQN |
-| `{{ISSQN_VCALCBM}}` | ISSQN apurado |
+| `{{ISSQN_SUSPENSAO}}` / `{{ISSQN_NPROCESSO}}` | Suspensão da exigibilidade e processo |
+| `{{ISSQN_BM}}` / `{{ISSQN_VCALCBM}}` | Benefício municipal e valor |
+| `{{ISSQN_VAJUSTES}}` | Total de deduções e reduções |
+| `{{ISSQN_VDESCINCOND}}` | Desconto incondicionado |
+| `{{ISSQN_VBASE}}` / `{{ISSQN_PALIQ}}` / `{{ISSQN_VISSQN}}` | Base, alíquota e ISSQN apurado |
+| `{{ISSQN_RET}}` | Retenção |
 
 ### Tributos federais
 
 | Placeholder | Conteúdo |
 |---|---|
-| `{{IRRF_VALUE}}` | IRRF |
-| `{{FED_CONTRIB_PREV}}` | Contribuição previdenciária (CP) |
-| `{{FED_CONTRIB_SOC}}` | CSLL |
-| `{{FED_CONTRIB_SOC_DESC}}` | Descrição da contribuição social |
-| `{{FED_PIS_PROPRIO}}` | PIS |
-| `{{FED_COFINS_PROPRIO}}` | COFINS |
+| `{{FED_IRRF}}` | IRRF |
+| `{{FED_CONTRIB_PREV}}` | Contribuição previdenciária retida |
+| `{{FED_CONTRIB_SOC}}` / `{{FED_CONTRIB_SOC_DESC}}` | Contribuições sociais retidas e quais são |
+| `{{FED_PIS_PROPRIO}}` / `{{FED_COFINS_PROPRIO}}` | PIS e COFINS de apuração própria |
 
-### Financeiro
+### IBS/CBS
 
 | Placeholder | Conteúdo |
 |---|---|
-| `{{FINANCEIRO_VSERVICO}}` | Valor do serviço |
-| `{{FINANCEIRO_VDESCCONDICIONAL}}` | Desconto condicional |
-| `{{FINANCEIRO_VDESCONTOINCOND}}` | Desconto incondicional |
-| `{{FINANCEIRO_VISSQN_RETIDO}}` | ISSQN retido |
-| `{{FINANCEIRO_TOTALRET}}` | Total de retenções federais |
-| `{{FINANCEIRO_PISCOFINS_PROPRIO}}` | PIS + COFINS |
-| `{{FINANCEIRO_VLIQ}}` | Valor líquido |
+| `{{IBSCBS_CST}}` | CST / cClassTrib |
+| `{{IBSCBS_INCIDENCIA}}` | Indicador de operação / IBGE / município / UF |
+| `{{IBSCBS_VAJUSTES}}` / `{{IBSCBS_VBC}}` | Ajustes e base de cálculo |
+| `{{IBSCBS_PRED}}` | Reduções de alíquota: UF / município / CBS |
+| `{{IBSCBS_PIBS}}` | Alíquota do IBS: UF / município |
+| `{{IBSCBS_PEFETUF}}` / `{{IBSCBS_VIBSUF}}` | Alíquota efetiva e valor da UF |
+| `{{IBSCBS_PEFETMUN}}` / `{{IBSCBS_VIBSMUN}}` | Alíquota efetiva e valor do município |
+| `{{IBSCBS_VIBSTOT}}` | Total do IBS |
+| `{{IBSCBS_PCBS}}` / `{{IBSCBS_PEFETCBS}}` / `{{IBSCBS_VCBS}}` | Alíquota, alíquota efetiva e valor da CBS |
 
-### Tributação total / IBS-CBS
-
-| Placeholder | Conteúdo |
-|---|---|
-| `{{TRIB_PCT_FED}}` | % tributos federais |
-| `{{TRIB_PCT_EST}}` | % tributos estaduais |
-| `{{TRIB_PCT_MUN}}` | % tributos municipais |
-| `{{COMPL_NBS}}` | Código NBS |
-| `{{IBSCBS_VBC}}` | Base de cálculo IBS/CBS |
-| `{{IBSCBS_PIBSUF}}` / `{{IBSCBS_VIBSUF}}` | Alíquota / valor IBS UF |
-| `{{IBSCBS_PIBSMUN}}` / `{{IBSCBS_VIBSMUN}}` | Alíquota / valor IBS Município |
-| `{{IBSCBS_PCBS}}` / `{{IBSCBS_VCBS}}` | Alíquota / valor CBS |
-| `{{IBSCBS_VIBSTOT}}` | Total IBS |
-| `{{IBSCBS_VTOTNF}}` | Valor total da NF |
-
-### Substituição / Complemento
+### Totais e complemento
 
 | Placeholder | Conteúdo |
 |---|---|
-| `{{SUBST_CHAVE}}` | Chave da NFS-e substituída |
-| `{{SUBST_CMOTIVO}}` | Código do motivo |
-| `{{SUBST_XMOTIVO}}` | Descrição do motivo |
-| `{{COMPLEMENTO_XOUTINF}}` | Outras informações |
-| `{{COMPLEMENTO_XINFADINAL}}` | Informações complementares |
-| `{{COMPLEMENTO_IDDOCTEC}}` | ID do documento técnico |
-| `{{COMPLEMENTO_DOCREF}}` | Documento de referência |
-| `{{COMPLEMENTO_XPED}}` | Número do pedido |
-| `{{IS_CANCELADA}}` | `block`/`none` — controla a tarja de cancelada |
+| `{{TOTAL_VSERVICO}}` | Valor da operação |
+| `{{TOTAL_VDESCINCOND}}` / `{{TOTAL_VDESCCOND}}` | Descontos |
+| `{{TOTAL_VRETENCOES}}` | Total das retenções |
+| `{{TOTAL_VLIQ}}` | Valor líquido |
+| `{{TOTAL_VIBSCBS}}` | Total de IBS e CBS |
+| `{{TOTAL_VTOTNF}}` | Valor líquido + IBS/CBS |
+| `{{INF_COMPLEMENTARES}}` | Informações complementares, nota substituída, obra, imóvel, evento e pedido |
+| `{{TOTAIS_TRIBUTOS}}` | Totais aproximados dos tributos (Lei 12.741/2012) |
 
 ## Blocos condicionais
 
-Trechos delimitados por `{{CHAVE:BEGIN}} … {{CHAVE:END}}` são **removidos**
-quando a flag correspondente é falsa. Use para esconder seções inteiras:
+Trechos entre `{{CHAVE:BEGIN}}` e `{{CHAVE:END}}` são **removidos** quando a flag é
+falsa. Cada flag pode aparecer **uma vez** no template.
 
 ```html
 {{TOMADOR_IDENTIFIED:BEGIN}}
-  <div class="section">... dados do tomador ...</div>
+  <section>... dados do tomador ...</section>
 {{TOMADOR_IDENTIFIED:END}}
 ```
 
 | Flag | Verdadeira quando |
 |---|---|
-| `TOMADOR_IDENTIFIED` | Tomador tem CNPJ/CPF/nome |
-| `INTERM_DADOS_IDENTIFIED` | Intermediário tem CNPJ/CPF |
-| `INTERM_NAO_IDENTIFICADO` | Intermediário **não** identificado |
-| `SUBSTITUICAO_IDENTIFIED` | NFS-e substitui outra |
+| `SEM_VALIDADE_HEADER` | Homologação ou prévia |
+| `MUNICIPIO_HEADER` | O serviço não é do item 99 |
+| `TOMADOR_IDENTIFIED`, `TOMADOR_NAO_IDENTIFICADO` | Há, ou não, tomador |
+| `DEST_IDENTIFIED` | Há destinatário próprio |
+| `DEST_TOMADOR` | O destinatário é o tomador |
+| `DEST_NAO_IDENTIFICADO` | Nenhum dos dois casos |
+| `INTERM_DADOS_IDENTIFIED`, `INTERM_NAO_IDENTIFICADO` | Há, ou não, intermediário |
+| `IMOVEIS`, `IMOVEIS_LOCACAO`, `IMOVEIS_UNIDADES` | Há imóvel, dados da locação, unidades |
+| `BENS_MOVEIS` | Há bens móveis |
+| `CONDOMINIOS`, `COND_DESCONTOS` | Há cobrança condominial, descontos |
+| `ISSQN_SUJEITO`, `ISSQN_NAO_SUJEITO` | A operação está, ou não, sujeita ao ISSQN |
+| `ISSQN_REGIME` | Há regime especial, imunidade ou suspensão |
+| `ISSQN_REDUCOES` | Há benefício municipal, ajuste ou desconto |
+| `PIS_COFINS` | Competência até 2026 |
+| `SIMPLES_NACIONAL` | Prestador optante |
 | `IBSCBS_IDENTIFIED` | Há grupo IBS/CBS |
-| `IS_CANCELADA` | NFS-e cancelada |
+| `SUBSTITUICAO_IDENTIFIED` | A NFS-e substitui outra |
+| `IS_CANCELADA`, `IS_SUBSTITUIDA` | `isCancelled`, `isSubstituted` |
 
 ## Marca d'água
+
+Nota cancelada ou substituída, como pede a NT 008:
+
+```ts
+await danfe.generateFromXml(xml, { isCancelled: true })
+await danfe.generateFromXml(xml, { isSubstituted: true })
+```
+
+O XML da nota não informa que ela foi cancelada: consulte os eventos com
+`consultarEventos` e passe a opção.
+
+Texto livre:
 
 ```ts
 const danfe = new DanfeService({
@@ -233,8 +251,7 @@ for (const w of warnings) {
 
 Útil para detectar erros de digitação nos nomes dos placeholders.
 
-## Limitações
+## Logomarca
 
-Os campos `fontFamily`, `fontSize` e `logoPath` em `DanfeOptions` **ainda não
-têm efeito** na renderização. Para mudar fonte, tamanho ou logotipo, edite
-diretamente o CSS/markup do seu template HTML.
+`logoPath` troca a imagem do cabeçalho (PNG, JPG ou SVG). A NT 008 exige a logomarca
+da NFS-e no DANFSe oficial, então use outra só em documento próprio.

@@ -280,7 +280,7 @@ const DPS_PREVIEW_E2E: InfDpsData = {
     },
   },
   tomador: {
-    cnpj: '00000000000191',
+    cnpj: '11222333000181',
     nome: 'Tomador E2E S/A',
     endereco: { cMun: '3550308', uf: 'SP', cep: '01310100', xLgr: 'Av E2E', nro: '99' },
   },

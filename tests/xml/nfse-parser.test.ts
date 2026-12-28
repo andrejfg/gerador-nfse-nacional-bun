@@ -49,8 +49,8 @@ const NFSE_XML = `<?xml version="1.0" encoding="UTF-8"?>
         <dhEmi>2024-03-15T12:00:00-03:00</dhEmi>
         <dCompet>2024-03</dCompet>
         <toma>
-          <CNPJ>00000000000191</CNPJ>
-          <xNome>Banco do Brasil</xNome>
+          <CNPJ>11222333000181</CNPJ>
+          <xNome>TOMADOR FICTICIO LTDA</xNome>
           <enderNac>
             <xLgr>Rua do Tomador</xLgr>
             <nro>200</nro>
@@ -167,8 +167,8 @@ describe('parseNfseXml', () => {
 
   test('parseia dados do tomador', () => {
     const toma = parseNfseXml(NFSE_XML).infNFSe?.DPS?.infDPS.toma
-    expect(toma?.CNPJ).toBe('00000000000191')
-    expect(toma?.xNome).toBe('Banco do Brasil')
+    expect(toma?.CNPJ).toBe('11222333000181')
+    expect(toma?.xNome).toBe('TOMADOR FICTICIO LTDA')
   })
 
   test('parseia descrição do serviço', () => {
@@ -196,7 +196,7 @@ describe('parseNfseXml', () => {
   })
 
   test('ignora BOM UTF-8 sem lançar erro', () => {
-    expect(() => parseNfseXml('\uFEFF' + NFSE_XML)).not.toThrow()
+    expect(() => parseNfseXml(`\uFEFF${NFSE_XML}`)).not.toThrow()
   })
 
   test('parseia XML mínimo sem campos opcionais', () => {
@@ -217,15 +217,15 @@ describe('parseNfseXml', () => {
 describe('parseNfseXml — tomador estrangeiro (NIF + endExt)', () => {
   const NFSE_EXT = `<?xml version="1.0" encoding="UTF-8"?>
 <NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01">
-  <infNFSe Id="NFS31448"><cStat>100</cStat><nNFSe>531</nNFSe>
+  <infNFSe Id="NFS310"><cStat>100</cStat><nNFSe>1</nNFSe>
     <DPS><infDPS Id="DPS314">
-      <tpAmb>1</tpAmb><serie>70000</serie><nDPS>284</nDPS>
+      <tpAmb>1</tpAmb><serie>1</serie><nDPS>1</nDPS>
       <toma>
-        <NIF>2553340916</NIF>
-        <xNome>MALCOM FILIPE SILVA DE OLIVEIRA</xNome>
+        <NIF>1234567890</NIF>
+        <xNome>TOMADOR EXTERIOR FICTICIO</xNome>
         <end>
-          <endExt><cPais>SA</cPais><cEndPost>13332-7663</cEndPost><xCidade>RIYADH</xCidade><xEstProvReg>ARABIA SAUDITA</xEstProvReg></endExt>
-          <xLgr>VILLA</xLgr><nro>124</nro><xCpl>AL BUSTAN VILLAGE 3010 - 13332</xCpl><xBairro>AL ARID UNIT 2</xBairro>
+          <endExt><cPais>SA</cPais><cEndPost>00000-0000</cEndPost><xCidade>RIYADH</xCidade><xEstProvReg>ARABIA SAUDITA</xEstProvReg></endExt>
+          <xLgr>EXAMPLE STREET</xLgr><nro>100</nro><xCpl>SUITE 100</xCpl><xBairro>CENTRAL DISTRICT</xBairro>
         </end>
       </toma>
     </infDPS></DPS>
@@ -234,7 +234,7 @@ describe('parseNfseXml — tomador estrangeiro (NIF + endExt)', () => {
 
   test('extrai NIF do tomador', () => {
     const toma = parseNfseXml(NFSE_EXT).infNFSe?.DPS?.infDPS.toma
-    expect(toma?.NIF).toBe('2553340916')
+    expect(toma?.NIF).toBe('1234567890')
     expect(toma?.CNPJ).toBe('')
     expect(toma?.CPF).toBe('')
   })
@@ -242,11 +242,11 @@ describe('parseNfseXml — tomador estrangeiro (NIF + endExt)', () => {
   test('extrai endereço estrangeiro (endExt)', () => {
     const end = parseNfseXml(NFSE_EXT).infNFSe?.DPS?.infDPS.toma?.enderNac
     expect(end?.cPais).toBe('SA')
-    expect(end?.cEndPost).toBe('13332-7663')
+    expect(end?.cEndPost).toBe('00000-0000')
     expect(end?.xCidade).toBe('RIYADH')
     expect(end?.xEstProvReg).toBe('ARABIA SAUDITA')
-    expect(end?.xLgr).toBe('VILLA')
-    expect(end?.nro).toBe('124')
-    expect(end?.xBairro).toBe('AL ARID UNIT 2')
+    expect(end?.xLgr).toBe('EXAMPLE STREET')
+    expect(end?.nro).toBe('100')
+    expect(end?.xBairro).toBe('CENTRAL DISTRICT')
   })
 })

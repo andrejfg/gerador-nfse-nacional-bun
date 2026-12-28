@@ -71,14 +71,14 @@ const dps: DpsData = {
         // endExt — sem cMun (IBGE). País em código alfabético.
         exterior: {
           cPais: 'SA',                 // Arábia Saudita
-          cEndPost: '13332-0000',
+          cEndPost: '00000-0000',
           xCidade: 'RIYADH',
           xEstProvReg: 'ARABIA SAUDITA',
         },
-        xLgr: 'VILLA',
-        nro: '124',
-        xCpl: 'BUSINESS DISTRICT 0000',
-        xBairro: 'AL ARID UNIT 2',
+        xLgr: 'EXAMPLE STREET',
+        nro: '100',
+        xCpl: 'SUITE 100',
+        xBairro: 'CENTRAL DISTRICT',
       },
     },
 
@@ -95,7 +95,7 @@ const dps: DpsData = {
         mdPrestacao: ModoPrestacaoComExt.Transfronteirico,
         vincPrest: VinculoPrestacao.SemVinculo,
         tpMoeda: CodigoMoeda.DolarEUA,   // código da moeda (tabela BACEN)
-        vServMoeda: 1000.00,             // valor na moeda estrangeira
+        vFatura: 1000.00,                // valor da fatura na moeda estrangeira
         mecAFComexP: MecAFComexPrestador.Nenhum,
         mecAFComexT: MecAFComexTomador.Nenhum,
         movTempBens: MovimentacaoTemporariaBens.Nao,
@@ -130,7 +130,8 @@ const dps: DpsData = {
 | `mdPrestacao` | `mdPrestacao` | Modo de prestação no comércio exterior (ex.: transfronteiriço) |
 | `vincPrest` | `vincPrest` | Vínculo entre prestador e tomador (ex.: sem vínculo) |
 | `tpMoeda` | `tpMoeda` | Código da moeda da transação, tabela BACEN (3 dígitos) |
-| `vServMoeda` | `vServMoeda` | Valor do serviço na moeda estrangeira informada em `tpMoeda` |
+| `nFatura` | `nFatura` | Número da fatura ou do documento da transação (opcional, até 20 dígitos) |
+| `vFatura` | `vFatura` | Valor da fatura na moeda de `tpMoeda` (opcional; substitui o `vServMoeda` da v1.01) |
 | `mecAFComexP` | `mecAFComexP` | Mecanismo de apoio/fomento ao comércio exterior do prestador |
 | `mecAFComexT` | `mecAFComexT` | Mecanismo de apoio/fomento ao comércio exterior do tomador |
 | `movTempBens` | `movTempBens` | Indica movimentação temporária de bens |

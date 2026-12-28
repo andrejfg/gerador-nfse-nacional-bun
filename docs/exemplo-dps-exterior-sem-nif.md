@@ -76,7 +76,7 @@ const dps: DpsData = {
 
     prestador: {
       cnpj: cnpjPrestador,
-      email: 'administrativo@investimentos.one',
+      email: 'contato@example.com',
       regimeTributario: {
         opSimpNac: OpcaoSimplesNacional.NaoOptante,
         regEspTrib: RegimeEspecialTributacao.Nenhum,
@@ -86,7 +86,7 @@ const dps: DpsData = {
     // Tomador estrangeiro SEM NIF — codigoNaoNif no lugar de nif.
     tomador: {
       codigoNaoNif: MotivoNaoNif.NaoExigenciaDoNif,
-      nome: 'A.I. MULTI INVESTMENTS',
+      nome: 'OFFSHORE HOLDINGS LTD',
       endereco: {
         // endExt — sem cMun (IBGE). País em código alfabético.
         exterior: {
@@ -95,9 +95,9 @@ const dps: DpsData = {
           xCidade: 'Road Town',
           xEstProvReg: 'Tortola',
         },
-        xLgr: 'Wickhams Cay II',
+        xLgr: 'Example Street',
         nro: 'S/N',
-        xCpl: 'Vistra Corporate Services Centre',
+        xCpl: 'Suite 100',
         xBairro: 'N/A',
       },
     },
@@ -115,7 +115,7 @@ const dps: DpsData = {
         mdPrestacao: ModoPrestacaoComExt.Transfronteirico,
         vincPrest: VinculoPrestacao.SemVinculo,
         tpMoeda: CodigoMoeda.DolarEUA,   // código da moeda (tabela BACEN)
-        vServMoeda: 278.98,              // valor na moeda estrangeira
+        vFatura: 300.00,                 // valor da fatura na moeda estrangeira
         mecAFComexP: MecAFComexPrestador.Nenhum,
         mecAFComexT: MecAFComexTomador.Nenhum,
         movTempBens: MovimentacaoTemporariaBens.Nao,
@@ -124,7 +124,7 @@ const dps: DpsData = {
     },
 
     valores: {
-      vServico: 1438.42,
+      vServico: 1500.00,
     },
 
     tributacao: {

@@ -98,7 +98,9 @@ function startMtlsServer({ key, cert, ca }) {
         rejectUnauthorized: true,
       },
       (req, res) => {
-        if (req.method === 'HEAD' && req.url?.startsWith('/dps/')) {
+        if (req.url === '/dps/500') { res.writeHead(500); res.end(); return }
+        if (req.url === '/dps/hang') return
+        if (req.url === '/dps/42') {
           res.writeHead(200)
           res.end()
           return
@@ -140,7 +142,8 @@ async function main() {
   })
 
   try {
-    const client = new SefinClient({
+    const makeClient = (timeoutMs) => new SefinClient({
+      timeoutMs,
       ambiente: TipoAmbiente.Homologacao,
       endpoint: {
         homologacao: `https://127.0.0.1:${port}`,
@@ -150,16 +153,27 @@ async function main() {
       certificatePassword: password,
     })
 
+    const client = makeClient()
+
+    // CA desconhecida: o SDK precisa recusar o servidor (Node e Bun)
+    await assert.rejects(client.verificarDps('42'), /certificate/i)
+    if (IS_BUN) return console.log('sefin-client-node-mtls: ok (Bun, verificação TLS)')
+
+    https.globalAgent.options.ca = forge.pki.certificateToPem(ca.cert)
     const ok = await client.verificarDps('42')
     assert.equal(ok, true, 'HEAD /dps/42 com certificado de cliente deve retornar 200')
+    assert.equal(await client.verificarDps('404'), false, '404 = não existe')
+    await assert.rejects(client.verificarDps('500'), { statusCode: 500 })
+    await assert.rejects(makeClient(200).verificarDps('hang'), { name: 'AbortError' })
   } finally {
     server.close()
+    server.closeAllConnections()
   }
 
   console.log('sefin-client-node-mtls: ok')
 }
 
-if (IS_BUN) {
+if (IS_BUN && process.env.NODE_ENV === 'test') {
   console.log('sefin-client-node-mtls: pulado sob Bun — rode com `node tests/http/sefin-client-node-mtls.test.mjs` após `bun run build`.')
 } else {
   main().catch((err) => {

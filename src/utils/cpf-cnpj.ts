@@ -7,13 +7,18 @@ export function onlyDigits(value: string): string {
   return value.replace(/\D/g, '')
 }
 
+/** Remove a máscara de um CNPJ **preservando letras** (CNPJ alfanumérico) e passa para maiúsculas. */
+export function normalizeCnpj(value: string): string {
+  return value.replace(/[^0-9A-Za-z]/g, '').toUpperCase()
+}
+
 export function formatCpf(cpf: string): string {
   const d = onlyDigits(cpf).padStart(11, '0')
   return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9, 11)}`
 }
 
 export function formatCnpj(cnpj: string): string {
-  const d = onlyDigits(cnpj).padStart(14, '0')
+  const d = normalizeCnpj(cnpj).padStart(14, '0')
   return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12, 14)}`
 }
 
@@ -29,12 +34,8 @@ export function formatTelefone(tel: string): string {
   return d
 }
 
-export function unformat(value: string): string {
-  return onlyDigits(value)
-}
-
 export function isCnpj(value: string): boolean {
-  return onlyDigits(value).length === 14
+  return /^[0-9A-Z]{12}[0-9]{2}$/.test(normalizeCnpj(value))
 }
 
 // ---------------------------------------------------------------------------
@@ -79,15 +80,13 @@ export function isValidCpf(value: string): boolean {
  * cálculo é `código ASCII − 48`, o que faz `'0'` valer 0 e `'A'` valer 17 — a
  * mesma conta serve para os dois formatos.
  *
- * ⚠️ O XSD v1.01 da NFS-e ainda restringe `TSCNPJ` a `[0-9]{14}`: um CNPJ
- * alfanumérico é legalmente válido e **recusado pelo schema vigente** até a
- * SEFIN publicar a atualização.
+ * O XSD v1.02 da NFS-e (NT 009) já aceita: `TSCNPJ = [0-9A-Z]{14}`.
  *
  * Aceita com ou sem formatação. Caracteres repetidos em todas as posições são
  * rejeitados.
  */
 export function isValidCnpj(value: string): boolean {
-  const clean = value.replace(/[^0-9A-Za-z]/g, '').toUpperCase()
+  const clean = normalizeCnpj(value)
   if (clean.length !== 14) return false
   if (/^(.)\1{13}$/.test(clean)) return false
   // Os dois dígitos verificadores são sempre numéricos.

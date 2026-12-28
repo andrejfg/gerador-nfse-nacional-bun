@@ -7,7 +7,7 @@ import { parseNfseXml, type NfseSchema } from '../xml/nfse-parser.js'
 import { renderDanfseHtml, type DanfeOptions, type DanfeWarning } from './html-renderer.js'
 import { generatePdfFromHtml, type PdfOptions } from './pdf-generator.js'
 import { buildPreviewSchema } from './preview-builder.js'
-import { DanfeEnvironment, DanfePreviewFormat } from '../types/enums.js'
+import { type DanfeEnvironment, DanfePreviewFormat } from '../types/enums.js'
 import type { InfDpsData } from '../types/dtos.js'
 import { writeFileSync } from 'node:fs'
 
@@ -22,6 +22,8 @@ export interface DanfeGenerateOptions {
   danfe?: DanfeOptions
   pdf?: PdfOptions
   isCancelled?: boolean
+  /** Marca d'água "SUBSTITUÍDA". */
+  isSubstituted?: boolean
   /**
    * Chave de acesso da NFS-e retornada pela API SEFIN (`chaveAcesso` no JSON).
    * Usada quando o XML da NFS-e não contém o elemento `<chNFSe>` — o que ocorre
@@ -66,7 +68,7 @@ export class DanfeService {
     if (opts.chaveAcesso && schema.infNFSe && !schema.infNFSe.chNFSe) {
       schema.infNFSe.chNFSe = opts.chaveAcesso
     }
-    const danfeOpts = { ...this.options, ...opts.danfe }
+    const danfeOpts = { ...this.options, ...opts.danfe, ...(opts.isSubstituted && { isSubstituted: true }) }
     const { html, warnings, environment } = await renderDanfseHtml(schema, opts.isCancelled ?? false, danfeOpts)
     const pdfBytes = await generatePdfFromHtml(html, opts.pdf)
     return { environment, html, pdfBytes, warnings }

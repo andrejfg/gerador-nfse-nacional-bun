@@ -16,9 +16,7 @@ import {
   MovimentacaoTemporariaBens,
   EnvioMDIC,
   MotivoNaoNif,
-  FinalidadeNFSe,
   IndicadorConsumidorFinal,
-  IndicadorDestinatario,
   TipoOperacaoEnteGov,
   CstIbsCbs,
   ClassTribIbsCbs,
@@ -130,15 +128,15 @@ describe('buildDpsXml', () => {
       tributacao: {
         issqn: {
           tributacaoIssqn: TributacaoIssqn.Imunidade,
-          tipoImunidade: TipoImunidade.EntidadesAssistenciais,
+          tipoImunidade: TipoImunidade.PartidosSindicatosEducacaoAssistencia,
           tipoRetencaoIssqn: TipoRetencaoIssqn.NaoRetido,
         },
       },
     }))
     expect(xml).toContain('<tribISSQN>2</tribISSQN>')
-    expect(xml).toContain('<tpImunidade>5</tpImunidade>')
+    expect(xml).toContain('<tpImunidade>3</tpImunidade>')
     // ordem TCTribMunicipal: tribISSQN → tpImunidade → tpRetISSQN
-    expect(xml).toMatch(/<tribISSQN>2<\/tribISSQN><tpImunidade>5<\/tpImunidade><tpRetISSQN>1<\/tpRetISSQN>/)
+    expect(xml).toMatch(/<tribISSQN>2<\/tribISSQN><tpImunidade>3<\/tpImunidade><tpRetISSQN>1<\/tpRetISSQN>/)
     // operação imune não apura ISS
     expect(xml).not.toContain('<pAliq>')
   })
@@ -167,10 +165,10 @@ describe('buildDpsXml', () => {
   })
 
   test('inclui <toma> quando tomador é fornecido', () => {
-    const dps = makeDps({ tomador: { cnpj: '00000000000191', nome: 'Banco do Brasil' } })
+    const dps = makeDps({ tomador: { cnpj: '11222333000181', nome: 'TOMADOR FICTICIO LTDA' } })
     const xml = buildDpsXml(dps)
     expect(xml).toContain('<toma>')
-    expect(xml).toContain('<xNome>Banco do Brasil</xNome>')
+    expect(xml).toContain('<xNome>TOMADOR FICTICIO LTDA</xNome>')
   })
 
   test('omite <toma> quando tomador não é fornecido', () => {
@@ -228,30 +226,31 @@ describe('buildDpsXml — exterior (endExt + comExt)', () => {
   function makeDpsExterior(): DpsData {
     return makeDps({
       tomador: {
-        nif: '2553340916',
-        nome: 'MALCOM FILIPE SILVA DE OLIVEIRA',
+        nif: '1234567890',
+        nome: 'TOMADOR EXTERIOR FICTICIO',
         endereco: {
           exterior: {
             cPais: 'SA',
-            cEndPost: '13332-7663',
+            cEndPost: '00000-0000',
             xCidade: 'RIYADH',
             xEstProvReg: 'ARABIA SAUDITA',
           },
-          xLgr: 'VILLA',
-          nro: '124',
-          xCpl: 'AL BUSTAN VILLAGE 3010 - 13332',
-          xBairro: 'AL ARID UNIT 2',
+          xLgr: 'EXAMPLE STREET',
+          nro: '100',
+          xCpl: 'SUITE 100',
+          xBairro: 'CENTRAL DISTRICT',
         },
       },
       servico: {
-        localPrestacao: { cLocPrestacao: '3144805' },
+        localPrestacao: { cLocPrestacao: '3106200' },
         codigoServico: { cServTribNac: '171201', cNBSPrinc: '109054000' },
         xDescServ: 'Gestão de patrimônio',
         comercioExterior: {
           mdPrestacao: ModoPrestacaoComExt.Transfronteirico,
           vincPrest: VinculoPrestacao.SemVinculo,
           tpMoeda: CodigoMoeda.Real,
-          vServMoeda: 44628.38,
+          nFatura: '123',
+          vFatura: 5000.00,
           mecAFComexP: MecAFComexPrestador.Nenhum,
           mecAFComexT: MecAFComexTomador.Nenhum,
           movTempBens: MovimentacaoTemporariaBens.Nao,
@@ -263,7 +262,7 @@ describe('buildDpsXml — exterior (endExt + comExt)', () => {
 
   test('emite <endExt> em vez de <endNac> para tomador estrangeiro', () => {
     const xml = buildDpsXml(makeDpsExterior())
-    expect(xml).toContain('<endExt><cPais>SA</cPais><cEndPost>13332-7663</cEndPost><xCidade>RIYADH</xCidade><xEstProvReg>ARABIA SAUDITA</xEstProvReg></endExt>')
+    expect(xml).toContain('<endExt><cPais>SA</cPais><cEndPost>00000-0000</cEndPost><xCidade>RIYADH</xCidade><xEstProvReg>ARABIA SAUDITA</xEstProvReg></endExt>')
     // o tomador não tem <endNac>; o prestador (nacional) ainda tem
     expect(xml).toContain('<toma>')
     const tomaBloco = xml.slice(xml.indexOf('<toma>'), xml.indexOf('</toma>'))
@@ -272,16 +271,16 @@ describe('buildDpsXml — exterior (endExt + comExt)', () => {
 
   test('endExt vem antes de xLgr/nro/xCpl/xBairro', () => {
     const xml = buildDpsXml(makeDpsExterior())
-    expect(xml).toContain('</endExt><xLgr>VILLA</xLgr><nro>124</nro>')
+    expect(xml).toContain('</endExt><xLgr>EXAMPLE STREET</xLgr><nro>100</nro>')
   })
 
   test('inclui o NIF do tomador estrangeiro', () => {
-    expect(buildDpsXml(makeDpsExterior())).toContain('<NIF>2553340916</NIF>')
+    expect(buildDpsXml(makeDpsExterior())).toContain('<NIF>1234567890</NIF>')
   })
 
   test('emite <comExt> logo após </cServ> na ordem do XSD', () => {
     const xml = buildDpsXml(makeDpsExterior())
-    expect(xml).toContain('</cServ><comExt><mdPrestacao>1</mdPrestacao><vincPrest>0</vincPrest><tpMoeda>790</tpMoeda><vServMoeda>44628.38</vServMoeda><mecAFComexP>01</mecAFComexP><mecAFComexT>01</mecAFComexT><movTempBens>1</movTempBens><mdic>0</mdic></comExt>')
+    expect(xml).toContain('</cServ><comExt><mdPrestacao>1</mdPrestacao><vincPrest>0</vincPrest><tpMoeda>790</tpMoeda><nFatura>123</nFatura><vFatura>5000.00</vFatura><mecAFComexP>01</mecAFComexP><mecAFComexT>01</mecAFComexT><movTempBens>1</movTempBens><mdic>0</mdic></comExt>')
   })
 
   test('omite <comExt> quando comercioExterior não é fornecido', () => {
@@ -322,41 +321,33 @@ describe('buildDpsXml — exterior (endExt + comExt)', () => {
 describe('buildDpsXml — IBS/CBS (Reforma Tributária)', () => {
   const IBSCBS_NACIONAL =
     '<IBSCBS>' +
-    '<finNFSe>0</finNFSe>' +
     '<indFinal>0</indFinal>' +
     '<cIndOp>100301</cIndOp>' +
-    '<indDest>0</indDest>' +
-    '<valores><trib><gIBSCBS>' +
+    '<valores><trib>' +
     '<CST>000</CST>' +
     '<cClassTrib>000001</cClassTrib>' +
-    '</gIBSCBS></trib></valores>' +
+    '</trib></valores>' +
     '</IBSCBS>'
 
   const IBSCBS_EXPORTACAO =
     '<IBSCBS>' +
-    '<finNFSe>0</finNFSe>' +
     '<indFinal>0</indFinal>' +
     '<cIndOp>100302</cIndOp>' +
-    '<indDest>0</indDest>' +
-    '<valores><trib><gIBSCBS>' +
+    '<valores><trib>' +
     '<CST>410</CST>' +
     '<cClassTrib>410004</cClassTrib>' +
-    '</gIBSCBS></trib></valores>' +
+    '</trib></valores>' +
     '</IBSCBS>'
 
   test('emite o bloco na ordem do XSD para operação interna', () => {
     const xml = buildDpsXml(makeDps({
       ibsCbs: {
-        finNFSe: FinalidadeNFSe.Normal,
         indFinal: IndicadorConsumidorFinal.Nao,
         cIndOp: CodigoIndOp.DemaisServicosAdquirenteNoPais,
-        indDest: IndicadorDestinatario.TomadorEhDestinatario,
         valores: {
           trib: {
-            gIBSCBS: {
-              CST: CstIbsCbs.TributacaoIntegral,
-              cClassTrib: ClassTribIbsCbs.TributacaoIntegral,
-            },
+            CST: CstIbsCbs.TributacaoIntegral,
+            cClassTrib: ClassTribIbsCbs.TributacaoIntegral,
           },
         },
       },
@@ -367,16 +358,12 @@ describe('buildDpsXml — IBS/CBS (Reforma Tributária)', () => {
   test('emite CST 410 / cClassTrib 410004 na exportação de serviço', () => {
     const xml = buildDpsXml(makeDps({
       ibsCbs: {
-        finNFSe: FinalidadeNFSe.Normal,
         indFinal: IndicadorConsumidorFinal.Nao,
         cIndOp: CodigoIndOp.DemaisServicosAdquirenteExterior,
-        indDest: IndicadorDestinatario.TomadorEhDestinatario,
         valores: {
           trib: {
-            gIBSCBS: {
-              CST: CstIbsCbs.ImunidadeNaoIncidencia,
-              cClassTrib: ClassTribIbsCbs.ExportacaoBensServicos,
-            },
+            CST: CstIbsCbs.ImunidadeNaoIncidencia,
+            cClassTrib: ClassTribIbsCbs.ExportacaoBensServicos,
           },
         },
       },
@@ -387,16 +374,12 @@ describe('buildDpsXml — IBS/CBS (Reforma Tributária)', () => {
   test('preserva os zeros à esquerda dos códigos (enums string)', () => {
     const xml = buildDpsXml(makeDps({
       ibsCbs: {
-        finNFSe: FinalidadeNFSe.Normal,
         indFinal: IndicadorConsumidorFinal.Nao,
         cIndOp: CodigoIndOp.DemaisServicosAdquirenteNoPais,
-        indDest: IndicadorDestinatario.TomadorEhDestinatario,
         valores: {
           trib: {
-            gIBSCBS: {
-              CST: CstIbsCbs.TributacaoIntegral,
-              cClassTrib: ClassTribIbsCbs.TributacaoIntegral,
-            },
+            CST: CstIbsCbs.TributacaoIntegral,
+            cClassTrib: ClassTribIbsCbs.TributacaoIntegral,
           },
         },
       },
@@ -411,32 +394,71 @@ describe('buildDpsXml — IBS/CBS (Reforma Tributária)', () => {
     expect(buildDpsXml(makeDps())).not.toContain('<IBSCBS>')
   })
 
-  test('emite tpOper entre cIndOp e indDest quando informado', () => {
+  test('emite tpOper logo após cIndOp quando informado', () => {
     const xml = buildDpsXml(makeDps({
       ibsCbs: {
-        finNFSe: FinalidadeNFSe.Normal,
         indFinal: IndicadorConsumidorFinal.Nao,
         cIndOp: CodigoIndOp.DemaisServicosAdquirenteNoPais,
         tpOper: TipoOperacaoEnteGov.FornecimentoERecebimentoConcomitantes,
-        indDest: IndicadorDestinatario.TomadorEhDestinatario,
         valores: {
           trib: {
-            gIBSCBS: {
-              CST: CstIbsCbs.TributacaoIntegral,
-              cClassTrib: ClassTribIbsCbs.TributacaoIntegral,
-            },
+            CST: CstIbsCbs.TributacaoIntegral,
+            cClassTrib: ClassTribIbsCbs.TributacaoIntegral,
           },
         },
       },
     }))
-    expect(xml).toContain('<cIndOp>100301</cIndOp><tpOper>5</tpOper><indDest>0</indDest>')
+    expect(xml).toContain('<cIndOp>100301</cIndOp><tpOper>5</tpOper><valores>')
+  })
+
+  test('cCredPres vai dentro de trib/gIBSCBS', () => {
+    const xml = buildDpsXml(makeDps({
+      ibsCbs: {
+        indFinal: IndicadorConsumidorFinal.Nao,
+        cIndOp: CodigoIndOp.DemaisServicosAdquirenteNoPais,
+        valores: { trib: { CST: '000', cClassTrib: '000001', cCredPres: '01' } },
+      },
+    }))
+    expect(xml).toContain('<cClassTrib>000001</cClassTrib><gIBSCBS><cCredPres>01</cCredPres></gIBSCBS></trib>')
+  })
+})
+
+describe('buildDpsXml — layout v1.02 (NT 009)', () => {
+  test('versao do DPS é 1.02', () => {
+    expect(buildDpsXml({ ...makeDps(), versao: undefined })).toContain('<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02">')
+  })
+
+  test('finNFSe vem logo após tpEmit e antes de cLocEmi, com default 0', () => {
+    expect(buildDpsXml(makeDps())).toMatch(/<\/tpEmit><finNFSe>0<\/finNFSe><cLocEmi>/)
+  })
+
+  test('indDest vem logo após prest/toma, com default 0', () => {
+    // fixture sem tomador: indDest segue </prest>
+    expect(buildDpsXml(makeDps())).toContain('</prest><indDest>0</indDest>')
+  })
+
+  test('xDescServ é o último filho de cServ', () => {
+    expect(buildDpsXml(makeDps())).toMatch(/<xDescServ>[^<]*<\/xDescServ><\/cServ>/)
+  })
+})
+
+describe('buildDpsXml — CNPJ alfanumérico', () => {
+  test('mantém as letras em prestador, tomador e intermediário', () => {
+    const cnpj = '12.ABC.345/01DE-35'
+    const base = makeDps()
+    const xml = buildDpsXml(makeDps({
+      prestador: { ...base.infDps.prestador, cnpj },
+      tomador: { cnpj, nome: 'Tomador' },
+      intermediario: { cnpj, nome: 'Intermediário' },
+    }))
+    expect(xml.match(/<CNPJ>12ABC34501DE35<\/CNPJ>/g)).toHaveLength(3)
   })
 })
 
 describe('buildDpsXml — escape de XML', () => {
   test('escapa & e <> no texto livre — razão social com "&" é caso real', () => {
     const dps = makeDps({
-      tomador: { cnpj: '00000000000191', nome: 'A & B <Consultoria> LTDA' },
+      tomador: { cnpj: '11222333000181', nome: 'A & B <Consultoria> LTDA' },
       servico: {
         localPrestacao: { cLocPrestacao: '3106200' },
         codigoServico: { cServTribNac: '01.01.00163' },

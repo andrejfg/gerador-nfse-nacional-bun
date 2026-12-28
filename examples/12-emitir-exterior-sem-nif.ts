@@ -79,9 +79,9 @@ const tomadorExterior = {
       xCidade: 'Road Town',
       xEstProvReg: 'Tortola',
     },
-    xLgr: 'Wickhams Cay II',
+    xLgr: 'Example Street',
     nro: 'S/N',
-    xCpl: 'Corporate Services Centre',
+    xCpl: 'Suite 100',
     xBairro: 'N/A',
   },
 }
@@ -152,7 +152,7 @@ const dps: DpsData = {
         mdPrestacao: ModoPrestacaoComExt.Transfronteirico,
         vincPrest: VinculoPrestacao.SemVinculo,
         tpMoeda: CodigoMoeda.DolarEUA,         // código da moeda (tabela BACEN)
-        vServMoeda: env.valorServico,          // valor na moeda estrangeira
+        vFatura: env.valorServico,          // valor da fatura na moeda estrangeira
         mecAFComexP: MecAFComexPrestador.Nenhum,
         mecAFComexT: MecAFComexTomador.Nenhum,
         movTempBens: MovimentacaoTemporariaBens.Nao,

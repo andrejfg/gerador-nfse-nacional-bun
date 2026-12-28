@@ -70,7 +70,7 @@ export function signXml(
     },
   })
 
-  let signedXml = sig.getSignedXml()
+  const signedXml = sig.getSignedXml()
   return injectCertificate(signedXml, cert.certificateClean)
 }
 

@@ -12,7 +12,7 @@ const BASE: NfseContext = {
 describe('resolveBaseUrl', () => {
   test('produção → endpoint SEFIN Nacional padrão', () => {
     expect(resolveBaseUrl({ ...BASE, ambiente: TipoAmbiente.Producao }))
-      .toBe('https://sefin.nfse.gov.br/sefinNacional')
+      .toBe('https://sefin.nfse.gov.br/v2')
   })
 
   test('homologação → endpoint de produção restrita', () => {
@@ -37,18 +37,8 @@ describe('resolveBaseUrl', () => {
     expect(url).toBe('https://hmg.gov.br')
   })
 
-  test('município Catanduva usa endpoint próprio em produção', () => {
-    expect(resolveBaseUrl({ ...BASE, codigoMunicipio: '3511102' }))
-      .toBe('https://164.152.60.237/nota/nacional')
-  })
-
-  test('município Catanduva usa endpoint próprio em homologação', () => {
-    expect(resolveBaseUrl({ ...BASE, ambiente: TipoAmbiente.Homologacao, codigoMunicipio: '3511102' }))
-      .toBe('https://catanduva.prefeitura.rlz.com.br/nota/nacional')
-  })
-
-  test('município sem endpoint próprio cai no padrão SEFIN', () => {
+  test('codigoMunicipio não altera o endpoint', () => {
     expect(resolveBaseUrl({ ...BASE, codigoMunicipio: '9999999' }))
-      .toBe('https://sefin.nfse.gov.br/sefinNacional')
+      .toBe('https://sefin.nfse.gov.br/v2')
   })
 })

@@ -23,11 +23,17 @@ export interface NfseContext {
   /** Senha do certificado .pfx */
   certificatePassword: string
 
-  /** Código IBGE do município (7 dígitos) - opcional para alguns endpoints */
+  /** Código IBGE do município (7 dígitos). Informativo: não altera o endpoint. */
   codigoMunicipio?: string
 
   /** Endpoint customizado (sobrescreve o padrão do SEFIN) */
   endpoint?: Endpoint
+
+  /**
+   * Tempo máximo de cada requisição, em ms (padrão: 60000). Se a emissão expirar,
+   * a nota pode ter sido criada: use `consultarDps` antes de reenviar.
+   */
+  timeoutMs?: number
 
   /**
    * Quando `true`, salva o XML gerado (antes e após assinatura) em arquivos

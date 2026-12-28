@@ -1,7 +1,7 @@
 /**
  * Testes do DpsValidator
  * Espelhado de nfse-php/tests/Unit/Validator/DpsValidatorTest.php
- * Atualizado para schema Zod v1.01 (IBSCBS obrigatório, regimeTributario obrigatório, etc.)
+ * Atualizado para schema Zod v1.02 (IBSCBS obrigatório, regimeTributario obrigatório, etc.)
  */
 import { describe, test, expect } from 'bun:test'
 import { validateDps } from '../../src/validator/dps-validator.js'
@@ -23,11 +23,9 @@ import type { DpsData } from '../../src/types/dtos.js'
 // ---------------------------------------------------------------------------
 
 const IBSCBS_BASE = {
-  finNFSe: '0' as const,
   cIndOp: '100301',
-  indDest: '0' as const,
   indFinal: '0' as const,
-  valores: { trib: { gIBSCBS: { CST: '000', cClassTrib: '000001' } } },
+  valores: { trib: { CST: '000', cClassTrib: '000001' } },
 } satisfies DpsData['infDps']['ibsCbs']
 
 function makeDps(overrides: Partial<DpsData['infDps']> = {}): DpsData {
@@ -137,7 +135,7 @@ describe('DpsValidator — tomador', () => {
   test('falha quando tomador identificado por CPF não tem endereço', () => {
     const result = validateDps(makeDps({
       tomador: {
-        cpf: '13789037737',
+        cpf: '12345678909',
         nome: 'Tomador Teste',
         // sem endereco
       },
@@ -151,7 +149,7 @@ describe('DpsValidator — tomador', () => {
   test('falha quando tomador com CPF tem endereço mas sem cMun', () => {
     const result = validateDps(makeDps({
       tomador: {
-        cpf: '13789037737',
+        cpf: '12345678909',
         nome: 'Tomador Nacional',
         endereco: { cMun: '' }, // cMun vazio — falha Zod (7 dígitos obrigatórios)
       },
@@ -215,7 +213,7 @@ describe('DpsValidator — tomador', () => {
         nome: 'Foreign Corp Without NIF',
         endereco: {
           exterior: { cPais: 'VG', cEndPost: 'VG1110', xCidade: 'Road Town', xEstProvReg: 'Tortola' },
-          xLgr: 'Wickhams Cay II',
+          xLgr: 'Example Street',
           nro: 'S/N',
           xBairro: 'N/A',
         },
@@ -231,7 +229,7 @@ describe('DpsValidator — tomador', () => {
         nome: 'Foreign Corp Without NIF',
         endereco: {
           exterior: { cPais: 'VG', cEndPost: 'VG1110', xCidade: 'Road Town', xEstProvReg: 'Tortola' },
-          xLgr: 'Wickhams Cay II',
+          xLgr: 'Example Street',
           nro: 'S/N',
           xBairro: 'N/A',
         },
@@ -375,14 +373,12 @@ describe('DpsValidator — ISSQN imunidade', () => {
     expect(result.isValid).toBe(true)
   })
 
-  test('Exportação de serviço (tribISSQN=3) é rejeitada (cPaisResult não suportado)', () => {
-    const result = validateDps(makeDps({
-      tributacao: {
-        issqn: { tributacaoIssqn: 3, tipoRetencaoIssqn: 1 },
-      },
-    }))
-    expect(result.isValid).toBe(false)
-    expect(result.errors.some(e => e.includes('cPaisResult'))).toBe(true)
+  test('Exportação de serviço (tribISSQN=3) exige paisResultado, e só ela o aceita', () => {
+    const erros = (issqn: Record<string, unknown>) =>
+      validateDps(makeDps({ tributacao: { issqn: { tipoRetencaoIssqn: 1, ...issqn } } })).errors.filter(e => e.includes('cPaisResult'))
+    expect(erros({ tributacaoIssqn: 3 })).toHaveLength(1)
+    expect(erros({ tributacaoIssqn: 3, paisResultado: 'US' })).toHaveLength(0)
+    expect(erros({ tributacaoIssqn: 1, paisResultado: 'US' })).toHaveLength(1)
   })
 })
 
@@ -390,7 +386,7 @@ describe('DpsValidator — ISSQN imunidade', () => {
 // Zod schema — validação estrutural
 // ---------------------------------------------------------------------------
 
-describe('DpsValidator — validação Zod (XSD v1.01)', () => {
+describe('DpsValidator — validação Zod (XSD v1.02)', () => {
   test('ibsCbs ausente é válido (campo opcional durante transição IBS/CBS)', () => {
     const dps: DpsData = { infDps: { ...makeDps().infDps, ibsCbs: undefined } }
     const result = validateDps(dps)
@@ -466,11 +462,11 @@ describe('DpsValidator — validação Zod (XSD v1.01)', () => {
 
 describe('DpsValidator — exterior (NIF + endExt + comExt)', () => {
   const tomadorExterior: DpsData['infDps']['tomador'] = {
-    nif: '2553340916',
-    nome: 'MALCOM FILIPE SILVA DE OLIVEIRA',
+    nif: '1234567890',
+    nome: 'TOMADOR EXTERIOR FICTICIO',
     endereco: {
-      exterior: { cPais: 'SA', cEndPost: '13332-7663', xCidade: 'RIYADH', xEstProvReg: 'ARABIA SAUDITA' },
-      xLgr: 'VILLA', nro: '124', xBairro: 'AL ARID UNIT 2',
+      exterior: { cPais: 'SA', cEndPost: '00000-0000', xCidade: 'RIYADH', xEstProvReg: 'ARABIA SAUDITA' },
+      xLgr: 'EXAMPLE STREET', nro: '100', xBairro: 'CENTRAL DISTRICT',
     },
   }
 
@@ -485,7 +481,7 @@ describe('DpsValidator — exterior (NIF + endExt + comExt)', () => {
           mdPrestacao: ModoPrestacaoComExt.Transfronteirico,
           vincPrest: VinculoPrestacao.SemVinculo,
           tpMoeda: '790',
-          vServMoeda: 1000,
+          vFatura: 1000,
           mecAFComexP: MecAFComexPrestador.Nenhum,
           mecAFComexT: MecAFComexTomador.Nenhum,
           movTempBens: MovimentacaoTemporariaBens.Nao,
@@ -509,12 +505,32 @@ describe('DpsValidator — exterior (NIF + endExt + comExt)', () => {
           mdPrestacao: '9' as unknown as ModoPrestacaoComExt,
           vincPrest: VinculoPrestacao.SemVinculo,
           tpMoeda: '790',
-          vServMoeda: 1000,
+          vFatura: 1000,
+          mecAFComexP: MecAFComexPrestador.Nenhum,
+          mecAFComexT: MecAFComexTomador.Nenhum,
+          movTempBens: MovimentacaoTemporariaBens.Nao,
+          mdic: EnvioMDIC.NaoEnviar,
         },
       },
     }))
     expect(result.isValid).toBe(false)
     expect(result.errors.some(e => e.includes('mdPrestacao'))).toBe(true)
+  })
+
+  test('comExt sem os campos obrigatórios do XSD aponta cada um', () => {
+    const { errors } = validateDps(makeDps({
+      servico: {
+        ...makeDps().infDps.servico,
+        comercioExterior: {
+          mdPrestacao: ModoPrestacaoComExt.Transfronteirico,
+          vincPrest: VinculoPrestacao.SemVinculo,
+          tpMoeda: '790',
+        } as unknown as NonNullable<DpsData['infDps']['servico']['comercioExterior']>,
+      },
+    }))
+    for (const campo of ['mecAFComexP', 'mecAFComexT', 'movTempBens', 'mdic']) {
+      expect(errors.some(e => e.includes(campo))).toBe(true)
+    }
   })
 
   test('comExt com tpMoeda fora do formato [0-9]{3} é rejeitado', () => {
@@ -528,7 +544,11 @@ describe('DpsValidator — exterior (NIF + endExt + comExt)', () => {
           mdPrestacao: ModoPrestacaoComExt.Transfronteirico,
           vincPrest: VinculoPrestacao.SemVinculo,
           tpMoeda: '79', // 2 dígitos — inválido
-          vServMoeda: 1000,
+          vFatura: 1000,
+          mecAFComexP: MecAFComexPrestador.Nenhum,
+          mecAFComexT: MecAFComexTomador.Nenhum,
+          movTempBens: MovimentacaoTemporariaBens.Nao,
+          mdic: EnvioMDIC.NaoEnviar,
         },
       },
     }))
@@ -539,7 +559,7 @@ describe('DpsValidator — exterior (NIF + endExt + comExt)', () => {
   test('endereço com cMun E exterior ao mesmo tempo é rejeitado', () => {
     const result = validateDps(makeDps({
       tomador: {
-        nif: '2553340916',
+        nif: '1234567890',
         nome: 'Teste',
         endereco: { cMun: '3106200', exterior: { cPais: 'SA', xCidade: 'RIYADH' } },
       },
@@ -557,9 +577,8 @@ describe('DpsValidator — endereço (E1235)', () => {
   const ENDERECO_NACIONAL = { cMun: '3106200', cep: '30100000', xLgr: 'Rua Teste', nro: '100', xBairro: 'Centro' }
 
   test('regressão: tomador estrangeiro sem bairro falha aqui, não na SEFIN', () => {
-    // Incidente real: tomador na França sem bairro cadastrado gerava
-    // "E1235 — o elemento 'end' tem conteúdo incompleto", 400 traduzido em 500,
-    // e o job era retentado centenas de vezes sem informação útil.
+    // Sem esta checagem, tomador estrangeiro sem bairro volta da SEFIN como
+    // "E1235 — o elemento 'end' tem conteúdo incompleto", sem apontar o campo.
     const result = validateDps(makeDps({
       tomador: {
         nif: 'FR123456789',
@@ -579,7 +598,7 @@ describe('DpsValidator — endereço (E1235)', () => {
   test('endereço nacional sem CEP falha (TCEnderNac exige cMun e CEP)', () => {
     const { cep: _cep, ...semCep } = ENDERECO_NACIONAL
     const result = validateDps(makeDps({
-      tomador: { cpf: '13789037737', nome: 'Tomador', endereco: semCep },
+      tomador: { cpf: '12345678909', nome: 'Tomador', endereco: semCep },
     }))
     expect(result.isValid).toBe(false)
     expect(result.errors.some(e => e.includes('cep'))).toBe(true)
@@ -618,7 +637,7 @@ describe('DpsValidator — endereço (E1235)', () => {
   test('logradouro acima de 255 caracteres falha', () => {
     const result = validateDps(makeDps({
       tomador: {
-        cpf: '13789037737',
+        cpf: '12345678909',
         nome: 'Tomador',
         endereco: { ...ENDERECO_NACIONAL, xLgr: 'x'.repeat(256) },
       },
@@ -638,8 +657,8 @@ describe('DpsValidator — identificador de pessoa', () => {
   test('CNPJ e CPF juntos falham (TCInfoPessoa é choice)', () => {
     const result = validateDps(makeDps({
       tomador: {
-        cnpj: '00000000000191',
-        cpf: '13789037737',
+        cnpj: '11222333000181',
+        cpf: '12345678909',
         nome: 'Tomador Ambiguo',
         endereco: ENDERECO_NACIONAL,
       },
@@ -666,7 +685,7 @@ describe('DpsValidator — identificador de pessoa', () => {
 
   test('CPF com dígito verificador errado falha', () => {
     const result = validateDps(makeDps({
-      tomador: { cpf: '13789037738', nome: 'Tomador', endereco: ENDERECO_NACIONAL },
+      tomador: { cpf: '12345678900', nome: 'Tomador', endereco: ENDERECO_NACIONAL },
     }))
     expect(result.isValid).toBe(false)
     expect(result.errors.some(e => e.includes('dígitos verificadores'))).toBe(true)
@@ -680,7 +699,7 @@ describe('DpsValidator — identificador de pessoa', () => {
 describe('DpsValidator — IBS/CBS contra a tabela oficial', () => {
   test('CST 000 com cClassTrib de outro CST falha', () => {
     const result = validateDps(makeDps({
-      ibsCbs: { ...IBSCBS_BASE, valores: { trib: { gIBSCBS: { CST: '000', cClassTrib: '410004' } } } },
+      ibsCbs: { ...IBSCBS_BASE, valores: { trib: { CST: '000', cClassTrib: '410004' } } },
     }))
     expect(result.isValid).toBe(false)
     expect(result.errors.some(e => e.includes('não pertence ao CST 000'))).toBe(true)
@@ -688,7 +707,7 @@ describe('DpsValidator — IBS/CBS contra a tabela oficial', () => {
 
   test('CST inexistente na tabela falha', () => {
     const result = validateDps(makeDps({
-      ibsCbs: { ...IBSCBS_BASE, valores: { trib: { gIBSCBS: { CST: '999', cClassTrib: '000001' } } } },
+      ibsCbs: { ...IBSCBS_BASE, valores: { trib: { CST: '999', cClassTrib: '000001' } } },
     }))
     expect(result.isValid).toBe(false)
     expect(result.errors.some(e => e.includes('não consta na tabela oficial'))).toBe(true)
@@ -697,7 +716,7 @@ describe('DpsValidator — IBS/CBS contra a tabela oficial', () => {
   test('cClassTrib que existe mas não vale para NFS-e falha', () => {
     // 000002 existe sob o CST 000, mas com IndNFSE = false (vale p/ NF-e etc).
     const result = validateDps(makeDps({
-      ibsCbs: { ...IBSCBS_BASE, valores: { trib: { gIBSCBS: { CST: '000', cClassTrib: '000002' } } } },
+      ibsCbs: { ...IBSCBS_BASE, valores: { trib: { CST: '000', cClassTrib: '000002' } } },
     }))
     expect(result.isValid).toBe(false)
     expect(result.errors.some(e => e.includes('não vale para NFS-e'))).toBe(true)
@@ -705,7 +724,7 @@ describe('DpsValidator — IBS/CBS contra a tabela oficial', () => {
 
   test('exportação de serviço (410 / 410004) é combinação válida', () => {
     const result = validateDps(makeDps({
-      ibsCbs: { ...IBSCBS_BASE, valores: { trib: { gIBSCBS: { CST: '410', cClassTrib: '410004' } } } },
+      ibsCbs: { ...IBSCBS_BASE, valores: { trib: { CST: '410', cClassTrib: '410004' } } },
     }))
     expect(result.isValid).toBe(true)
   })

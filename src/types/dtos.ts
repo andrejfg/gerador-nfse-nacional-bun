@@ -32,6 +32,14 @@ import type {
   CstIbsCbs,
   ClassTribIbsCbs,
   CodigoIndOp,
+  MotivoSubstituicao,
+  MotivoRejeicaoNfse,
+  TipoAjusteBC,
+  TipoAjusteBCLocacaoImovel,
+  TipoChaveDFe,
+  TipoCobrancaCondominio,
+  TipoDescontoCondominio,
+  TipoEnteGovernamental,
 } from './enums.js'
 
 // ---------------------------------------------------------------------------
@@ -49,7 +57,7 @@ export interface EnderecoExteriorData {
    * Ex.: `SA` (Arábia Saudita), `US` (Estados Unidos), `PT` (Portugal).
    */
   cPais: string
-  /** Código de endereçamento postal estrangeiro (`cEndPost`). Ex.: `13332-7663`. */
+  /** Código de endereçamento postal estrangeiro (`cEndPost`). Ex.: `00000-0000`. */
   cEndPost?: string
   /** Nome da cidade no exterior (`xCidade`). Ex.: `RIYADH`. */
   xCidade: string
@@ -157,6 +165,8 @@ export interface TomadorData {
   nif?: string
   /** Código para tomador estrangeiro sem NIF (`cNaoNIF`). */
   codigoNaoNif?: MotivoNaoNif
+  /** CAEPF — Cadastro de Atividade Econômica da Pessoa Física (`CAEPF`), 14 dígitos. */
+  caepf?: string
   /** Inscrição Municipal do tomador (`IM`). */
   inscricaoMunicipal?: string
   /** Razão social ou nome do tomador (`xNome`). Obrigatório pelo XSD (TCInfoPessoa). */
@@ -179,19 +189,21 @@ export interface TomadorData {
  * Preenchido quando `tipoEmitente` for `Intermediario` ou quando houver
  * retenção de ISSQN pelo intermediário.
  */
-export interface IntermediarioData {
-  /** CNPJ do intermediário, somente dígitos, 14 caracteres. */
-  cnpj?: string
-  /** CPF do intermediário, somente dígitos, 11 caracteres. */
-  cpf?: string
-  /** NIF do intermediário estrangeiro (`NIF`). Exclusivo com cnpj/cpf/codigoNaoNif. */
-  nif?: string
-  /** Motivo de não possuir NIF (`cNaoNIF`). Exclusivo com cnpj/cpf/nif. */
-  codigoNaoNif?: MotivoNaoNif
-  /** Inscrição Municipal do intermediário (`IM`). */
-  inscricaoMunicipal?: string
-  /** Razão social ou nome do intermediário (`xNome`). Obrigatório pelo XSD (TCInfoPessoa). */
-  nome: string
+export interface IntermediarioData extends TomadorData {}
+
+/**
+ * Destinatário do serviço quando não é o próprio tomador (`dest`). Exige
+ * `indDest = '1'`. Ref XSD: `TCRTCInfoDest`, que não tem CAEPF nem IM.
+ */
+export type DestinatarioData = Omit<TomadorData, 'caepf' | 'inscricaoMunicipal'>
+
+/** Substituição de NFS-e (`subst`): a DPS nova cancela e substitui a nota indicada. */
+export interface SubstituicaoData {
+  /** Chave de acesso da NFS-e substituída (50 posições). */
+  chSubstda: string
+  cMotivo: MotivoSubstituicao
+  /** Descrição do motivo, de 15 a 255 caracteres. */
+  xMotivo?: string
 }
 
 // ---------------------------------------------------------------------------
@@ -202,6 +214,7 @@ export interface IntermediarioData {
  * Local de prestação do serviço (`locPrest` no XML).
  * Define o município onde o serviço foi executado, determinando qual
  * ente tributante é competente para cobrar o ISSQN.
+ * Informe **exatamente um** dos dois campos (XSD `TCLocPrest`: choice).
  */
 export interface LocalPrestacaoData {
   /**
@@ -209,11 +222,10 @@ export interface LocalPrestacaoData {
    * Determina o município competente para tributar o ISSQN.
    * Ex.: `3106200` (Belo Horizonte/MG), `3550308` (São Paulo/SP).
    */
-  cLocPrestacao: string
+  cLocPrestacao?: string
   /**
-   * Código do país de prestação conforme tabela BACEN (`cPaisPrestacao`).
-   * Informar somente quando o serviço for prestado no exterior.
-   * Padrão: `1058` (Brasil).
+   * País onde o serviço foi prestado (`cPaisPrestacao`), ISO de 2 letras.
+   * Só para serviço prestado no exterior, no lugar de `cLocPrestacao`.
    */
   cPaisPrestacao?: string
 }
@@ -254,6 +266,8 @@ export interface InformacaoComplementarData {
   docRef?: string
   /** Número do pedido/ordem de compra/ordem de serviço (`xPed`). */
   xPed?: string
+  /** Itens do pedido de `xPed` (`gItemPed`), até 99. */
+  gItemPed?: { xItemPed: string[] }
   /** Descrição complementar livre (`xInfComp`), até 2.000 caracteres. */
   xInfComp?: string
 }
@@ -266,8 +280,12 @@ export interface InformacaoComplementarData {
 export interface ObraData {
   /** Inscrição imobiliária fiscal do imóvel (`inscImobFisc`). */
   inscImobFisc?: string
-  /** Código da obra (`cObra`), conforme cadastro municipal (CNO ou CEI). */
+  /** Código da obra (`cObra`), CNO ou CEI. Exclusivo com `cCIB` e `endereco`; um dos três é obrigatório. */
   cObra?: string
+  /** Código do Cadastro Imobiliário Brasileiro (`cCIB`, 8 posições). */
+  cCIB?: string
+  /** Endereço da obra (`end`). */
+  endereco?: EnderecoAtvEventoData
 }
 
 /**
@@ -289,16 +307,27 @@ export interface ComercioExteriorData {
    * (3 dígitos). Use `CodigoMoeda` para as comuns ou uma string de 3 dígitos.
    */
   tpMoeda: CodigoMoeda | (string & {})
-  /** Valor do serviço na moeda estrangeira informada em `tpMoeda` (`vServMoeda`). */
-  vServMoeda: number
+  /**
+   * Número da fatura de serviços ou do documento que comprove a transação
+   * (`nFatura`, até 20 dígitos). A v1.02 removeu `vServMoeda`.
+   */
+  nFatura?: string
+  /** Valor da fatura na moeda informada em `tpMoeda` (`vFatura`). */
+  vFatura?: number
   /** Mecanismo de apoio/fomento ao comércio exterior do prestador (`mecAFComexP`). */
-  mecAFComexP?: MecAFComexPrestador
+  mecAFComexP: MecAFComexPrestador
   /** Mecanismo de apoio/fomento ao comércio exterior do tomador (`mecAFComexT`). */
-  mecAFComexT?: MecAFComexTomador
+  mecAFComexT: MecAFComexTomador
   /** Movimentação temporária de bens (`movTempBens`). Ex.: `MovimentacaoTemporariaBens.Nao`. */
-  movTempBens?: MovimentacaoTemporariaBens
+  movTempBens: MovimentacaoTemporariaBens
+  /** Número da Declaração Única de Importação (`nDUIMP`, 15 posições). */
+  nDUIMP?: string
+  /** Número da Declaração Única de Exportação (`nDUE`, 14 posições). */
+  nDUE?: string
   /** Compartilhamento das informações com o MDIC/SECEX (`mdic`). */
-  mdic?: EnvioMDIC
+  mdic: EnvioMDIC
+  /** Número do contrato de câmbio ou do documento que comprove o pagamento (`nContCambio`, até 20 dígitos). */
+  nContCambio?: string
 }
 
 /**
@@ -346,6 +375,8 @@ export interface AtvEventoData {
   dtIni: string
   /** Data de fim da atividade (`dtFim`), formato `YYYY-MM-DD`. */
   dtFim: string
+  /** Código IBGE do município do evento (`cMun`). */
+  cMun?: string
   /**
    * Identificação da atividade de evento (`idAtvEvt`, até 30), código atribuído
    * pela administração tributária municipal. Exclusivo com `endereco`.
@@ -406,12 +437,26 @@ export interface IssqnData {
    * como Imunidade (`2`) + `tipoImunidade`.
    */
   tributacaoIssqn?: TributacaoIssqn
+  /**
+   * País onde se verificou o resultado do serviço (`cPaisResult`), ISO de 2 letras.
+   * Obrigatório quando `tributacaoIssqn = 3` (Exportação) e só aceito nesse caso.
+   */
+  paisResultado?: string
   /** Tipo de imunidade do ISSQN (`tpImunidade`), obrigatório quando `tributacaoIssqn = 2` (Imunidade). */
   tipoImunidade?: TipoImunidade
   /** Tipo de suspensão da exigibilidade do ISSQN (`tpSuspensao`). */
   tipoSuspensao?: TipoSuspensao
-  /** Número do processo judicial ou administrativo de suspensão (`nProcessoSuspensao`). */
+  /** Número do processo judicial ou administrativo (`nProcesso`), 30 dígitos. */
   numeroProcessoSuspensao?: string
+  /** Benefício municipal (`BM`). Informe no máximo uma das reduções. */
+  beneficioMunicipal?: {
+    /** Identificador do benefício no Sistema Nacional (`nBM`), 14 dígitos. */
+    nBM: string
+    /** Redução da base de cálculo em R$ (`vRedBCBM`). */
+    vRedBCBM?: number
+    /** Redução da base de cálculo em percentual, como no XML (`pRedBCBM`, `40` = 40%). */
+    pRedBCBM?: number
+  }
   /**
    * Responsável pela retenção do ISSQN (`tpRetISSQN`):
    * `1` Não retido, `2` Retido pelo tomador, `3` Retido pelo intermediário.
@@ -432,6 +477,44 @@ export interface IssqnData {
   cMunFG?: string
 }
 
+/** Documento usado para ajustar a base de cálculo (`docAjusteBC`). Ref XSD: `TCDocAjusteBC`. */
+export interface DocumentoAjusteBCData {
+  tpAjusteBC: TipoAjusteBC
+  /** Descrição do ajuste. Obrigatória nos tipos `99` e `199`. */
+  xTpAjusteBC?: string
+  /** Valor total do documento passível de ajuste. */
+  vTotDoc: number
+  /** Valor efetivamente aplicado, no máximo `vTotDoc`. */
+  vAjusteAplic: number
+  /** Emissão do documento, `YYYY-MM-DD`. */
+  dtEmiDoc?: string
+  /** Competência do documento, `YYYY-MM-DD`. */
+  dtCompDoc?: string
+  /** Documento do repositório nacional. Exclusivo com `docFiscalOutro` e `docOutro`; um dos três é obrigatório. */
+  dFeNacional?: { tipoChaveDFe: TipoChaveDFe; xTipoChaveDFe?: string; chaveDFe: string }
+  /** Documento fiscal fora do repositório nacional. */
+  docFiscalOutro?: { cMunDocFiscal: string; nDocFiscal: string; xDocFiscal: string }
+  /** Documento não fiscal. */
+  docOutro?: { nDoc: string; xDoc: string }
+  /** Fornecedor do documento. */
+  fornec?: TomadorData
+}
+
+/**
+ * Ajuste (dedução/redução) das bases de ISSQN e IBS/CBS (`vAjusteBC`).
+ * Substitui na v1.02 os grupos `vDedRed` e `gReeRepRes`. Ref XSD: `TCInfoAjusteBC`.
+ */
+export interface AjusteBCData {
+  /** Percentual padrão de ajuste do ISSQN, como no XML (`40` = 40%). Exclusivo com `vAjusteBCISSQN`. */
+  pAjusteBCISSQN?: number
+  /** Valor padrão de ajuste do ISSQN em R$. */
+  vAjusteBCISSQN?: number
+  /** Documentos que comprovam o ajuste (até 1000). */
+  documentos?: { docAjusteBC: DocumentoAjusteBCData[] }
+  /** Ajuste da base de IBS/CBS no comércio exterior. Pode ser negativo. */
+  vAjusteBCIBSCBSComExt?: number
+}
+
 /**
  * Valores monetários do serviço e do ISSQN (`valores` no XML do DPS).
  * Todos os valores devem ser informados em reais (BRL) com até 2 casas decimais.
@@ -449,6 +532,8 @@ export interface ValoresServicoData {
   vDescCondicionado?: number
   /** Valor do desconto incondicionado (`vDescIncondicionado`). */
   vDescIncondicionado?: number
+  /** Deduções e reduções da base de cálculo (`vAjusteBC`). */
+  vAjusteBC?: AjusteBCData
   /** Base de cálculo do ISSQN (`vBC`). Normalmente igual a `vServico` menos deduções. */
   vBC?: number
   /** Valor do ISSQN calculado (`vISSQN`). Resultado de `vBC × pAliq`. */
@@ -532,14 +617,14 @@ export interface TributacaoData {
 }
 
 // ---------------------------------------------------------------------------
-// IBS/CBS (v1.01 — Reforma Tributária)
+// IBS/CBS (v1.02 — Reforma Tributária)
 // ---------------------------------------------------------------------------
 
 /**
- * Classificação tributária IBS/CBS (`gIBSCBS` no XML).
- * Ref XSD: `TCRTCInfoTributosSitClas`
+ * Classificação tributária IBS/CBS (`valores/trib` no XML).
+ * Ref XSD: `TCRTCInfoTribIBSCBS` — `CST`, `cClassTrib` e, dentro de `gIBSCBS`, `cCredPres`.
  */
-export interface IbsCbsGIbsCbsData {
+export interface IbsCbsTribData {
   /**
    * CST — Código de Situação Tributária IBS/CBS (3 dígitos).
    * Ex.: `CstIbsCbs.TributacaoIntegral` (`'000'`).
@@ -550,8 +635,12 @@ export interface IbsCbsGIbsCbsData {
    * Precisa ser compatível com o `CST` informado.
    */
   cClassTrib: ClassTribIbsCbs | (string & {})
-  /** cCredPres — Código de Crédito Presumido (opcional). */
+  /** cCredPres — Código de Crédito Presumido (opcional; vai em `trib/gIBSCBS`). */
   cCredPres?: string
+  /** Tributação regular, para CST que a exige (vai em `trib/gIBSCBS`). */
+  gTribRegular?: { CSTReg: CstIbsCbs | (string & {}); cClassTribReg: ClassTribIbsCbs | (string & {}) }
+  /** Percentuais de diferimento, como no XML (`100` = 100%). Vai em `trib/gIBSCBS`. */
+  gDif?: { pDifUF: number; pDifMun: number; pDifCBS: number }
 }
 
 /**
@@ -559,43 +648,109 @@ export interface IbsCbsGIbsCbsData {
  * Ref XSD: `TCRTCInfoValoresIBSCBS`
  */
 export interface IbsCbsValoresData {
-  trib: {
-    gIBSCBS: IbsCbsGIbsCbsData
-  }
+  trib: IbsCbsTribData
 }
 
 /**
- * Grupo IBS/CBS — **obrigatório** na DPS versão 1.01 (Reforma Tributária).
+ * Imóvel objeto da operação (`IBSCBS/imovel`), com nomes e formato do XSD `TCRTCInfoImovel`.
+ * Percentuais como no XML (`50` = 50%).
+ */
+export interface ImovelData {
+  /** Código IBGE do município do imóvel. */
+  cMun: string
+  /** Locação, cessão onerosa ou arrendamento. */
+  gLocacao?: {
+    /** Percentual de copropriedade. */
+    pCopropriedade: number
+    vTotOper: number
+    vDescIncondTot?: number
+    vDescCondTot?: number
+    /** Vencimento original, `YYYY-MM-DD`. */
+    dVencOrig?: string
+  }
+  /** Unidades imobiliárias (até 99). Cada uma leva `cCIB` **ou** `end`. */
+  gUnidImob?: Array<{
+    inscImobFisc?: string
+    /** Código do Cadastro Imobiliário Brasileiro (8 posições). */
+    cCIB?: string
+    end?: { CEP: string; xLgr: string; nro: string; xCpl?: string; xBairro?: string }
+    /** Parcelas fora da base de cálculo (até 10). */
+    gAjusteBCLocImoveis?: Array<{
+      tpAjusteBCLocImoveis: TipoAjusteBCLocacaoImovel
+      /** Obrigatória no tipo `99`. */
+      xTpAjusteBCLocImoveis?: string
+      vAjusteBCLocImoveis: number
+    }>
+  }>
+}
+
+/** Bem móvel objeto da operação (`IBSCBS/bensMoveis`). Ref XSD: `TCRTCInfoBensMoveis`. */
+export interface BemMovelData {
+  /** NCM, 8 dígitos. */
+  cNCMBemMovel: string
+  xNCMBemMovel: string
+  /** Quantidade inteira, até 999. */
+  qtdNCMBemMovel: number
+}
+
+/** Cobrança condominial (`IBSCBS/condominios`). Ref XSD: `TCRTCInfoCondominios`. */
+export interface CondominioData {
+  /** Vencimento original, `YYYY-MM-DD`. */
+  dVencOrig: string
+  /** Cobranças (1 a 20). */
+  gCobranca: Array<{
+    tpCobranca: TipoCobrancaCondominio
+    xTpCobranca?: string
+    vCobranca: number
+    /** Detalhamento (até 20). */
+    gDetCobranca?: Array<{
+      /** `001` a `036`, ou `999` (Outro). Tabela em `TSRTCTpDetCobranca`. */
+      tpDetCobranca: string
+      xTpDetCobranca?: string
+      vDetCobranca: number
+    }>
+  }>
+  /** Descontos (até 10). */
+  gDesconto?: Array<{ tpDesconto: TipoDescontoCondominio; xTpDesconto: string; vDesconto: number }>
+}
+
+/**
+ * Grupo IBS/CBS — opcional na DPS v1.02 (Reforma Tributária).
+ * `finNFSe` e `indDest` saíram deste grupo na v1.02: agora ficam em `infDps`.
  * Ref XSD: `TCRTCInfoIBSCBS`
  *
  * @example
  * ```ts
  * ibsCbs: {
- *   finNFSe: FinalidadeNFSe.Normal,
  *   indFinal: IndicadorConsumidorFinal.Nao,
  *   cIndOp: CodigoIndOp.DemaisServicosAdquirenteNoPais, // 100301
- *   indDest: IndicadorDestinatario.TomadorEhDestinatario,
- *   valores: { trib: { gIBSCBS: {
+ *   valores: { trib: {
  *     CST: CstIbsCbs.TributacaoIntegral,              // 000
  *     cClassTrib: ClassTribIbsCbs.TributacaoIntegral, // 000001
- *   } } },
+ *   } },
  * }
  * ```
  */
 export interface IbsCbsData {
-  /** finNFSe — Finalidade da emissão. */
-  finNFSe: FinalidadeNFSe
   /**
    * cIndOp — Código indicador da operação de fornecimento (6 dígitos).
-   * Tabela completa no Anexo VIII do Portal Nacional.
+   * Tabela completa no Anexo VIII do Portal Nacional. Opcional na v1.02.
    */
-  cIndOp: CodigoIndOp | (string & {})
-  /** indDest — Indicador de destinatário. */
-  indDest: IndicadorDestinatario
-  /** indFinal — Operação de uso/consumo pessoal (art. 57). Obrigatório no XSD. */
-  indFinal: IndicadorConsumidorFinal
+  cIndOp?: CodigoIndOp | (string & {})
+  /** indFinal — Operação de uso/consumo pessoal (art. 57). Opcional na v1.02. */
+  indFinal?: IndicadorConsumidorFinal
   /** tpOper — Tipo de operação com entes governamentais. */
   tpOper?: TipoOperacaoEnteGov
+  /** gRefNFSe — chaves das NFS-e referenciadas (até 99). */
+  gRefNFSe?: { refNFSe: string[] }
+  /** tpEnteGov — Tipo do ente governamental adquirente. */
+  tpEnteGov?: TipoEnteGovernamental
+  /** imovel — Operações com bens imóveis. */
+  imovel?: ImovelData
+  /** bensMoveis — Bens móveis da operação (até 1000). */
+  bensMoveis?: BemMovelData[]
+  /** condominios — Taxas e valores condominiais. */
+  condominios?: CondominioData
   /** valores — Informações de tributação IBS/CBS para o serviço. */
   valores: IbsCbsValoresData
 }
@@ -663,8 +818,8 @@ export interface InfDpsData {
    */
   codigoLocalEmissao: string
   /**
-   * Motivo da emissão pelo tomador ou intermediário (`motEmissao`).
-   * Informar quando `tipoEmitente ≠ Prestador` (força maior, determinação legal, etc.).
+   * Motivo da emissão pelo tomador ou intermediário (`cMotivoEmisTI`).
+   * Informar quando `tipoEmitente ≠ Prestador`.
    */
   motivoEmissao?: MotivoEmissaoTomadorIntermediario
   /**
@@ -672,10 +827,24 @@ export interface InfDpsData {
    * Usar apenas em casos de substituição por rejeição da NFS-e anterior.
    */
   chaveNfseRejeitada?: string
+  /**
+   * Finalidade da emissão (`finNFSe`). Obrigatório no XSD v1.02; o builder
+   * emite `'0'` (NFS-e regular, único valor aceito) quando omitido.
+   */
+  finNFSe?: FinalidadeNFSe
+  /** Nota que esta DPS substitui (`subst`). */
+  substituicao?: SubstituicaoData
   /** Dados do prestador de serviços (`prest`). */
   prestador: PrestadorData
   /** Dados do tomador de serviços (`toma`). Obrigatório na maioria dos casos. */
   tomador?: TomadorData
+  /**
+   * Indicador de destinatário (`indDest`). Quando omitido, o builder emite `'1'`
+   * se houver `destinatario` e `'0'` (tomador = destinatário) se não houver.
+   */
+  indDest?: IndicadorDestinatario
+  /** Destinatário diferente do tomador (`dest`). */
+  destinatario?: DestinatarioData
   /** Dados do intermediário, quando houver (`interm`). */
   intermediario?: IntermediarioData
   /** Dados do serviço prestado (`serv`). */
@@ -688,8 +857,8 @@ export interface InfDpsData {
    * Grupo IBS/CBS — **opcional** durante o período de transição da Reforma Tributária.
    * O Comitê Gestor do IBS dispensou penalidades pelo não preenchimento enquanto
    * os regulamentos do IBS/CBS não forem publicados. Omita para replicar o comportamento
-   * do EmissorWeb (que não inclui o bloco). Quando informado, use `finNFSe: '0'`,
-   * `cIndOp` (6 dígitos — consulte Anexo VII), `indDest` e `valores.trib.gIBSCBS`.
+   * do EmissorWeb (que não inclui o bloco). Quando informado, use `cIndOp`
+   * (6 dígitos — consulte Anexo VII) e `valores.trib` (`CST`/`cClassTrib`).
    */
   ibsCbs?: IbsCbsData
 }
@@ -730,7 +899,7 @@ export interface InfDpsData {
  * ```
  */
 export interface DpsData {
-  /** Versão do esquema XML do DPS (`versao`). Padrão: `1.01`. */
+  /** Versão do esquema XML do DPS (`versao`). Padrão: `1.02`. */
   versao?: string
   /** Informações do DPS (`infDPS`). */
   infDps: InfDpsData
@@ -829,8 +998,26 @@ export interface PedRegEventoData {
   cnpjAutor?: string
   /** CPF do autor do evento. Use quando o prestador é Pessoa Física. */
   cpfAutor?: string
-  /** Código do motivo (`cMotivo`). Obrigatório para `TipoEvento.Cancelamento` (e101101). */
-  cMotivo?: MotivoEventoCancelamento
-  /** Descrição estendida do motivo (`xMotivo`). */
+  /**
+   * Código do motivo (`cMotivo`). O enum depende do evento: `MotivoEventoCancelamento`
+   * (101101 e 101103), `MotivoSubstituicao` (105102), `MotivoRejeicaoNfse` (202205,
+   * 203206 e 204207); `1` no deferimento (105104) e `1` ou `2` no indeferimento (105105).
+   */
+  cMotivo?: MotivoEventoCancelamento | MotivoSubstituicao | MotivoRejeicaoNfse
+  /** Descrição do motivo (`xMotivo`), de 15 a 255 caracteres. */
   xMotivo?: string
+  /** Chave da NFS-e substituta. Evento 105102. */
+  chSubstituta?: string
+  /** CPF do agente da administração tributária. Eventos 105104, 105105, 205208 e 3051xx. */
+  CPFAgTrib?: string
+  /** Número do processo administrativo. Eventos 105104, 105105 e 305101 (obrigatório). */
+  nProcAdm?: string
+  /** Descrição do processo administrativo. Evento 305101. */
+  xProcAdm?: string
+  /** Id do evento de rejeição anulado. Evento 205208. */
+  idEvManifRej?: string
+  /** Evento bloqueado, com o prefixo `e` (ex.: `e101101`). Evento 305102. */
+  codEvento?: string
+  /** Id do bloqueio desfeito. Evento 305103. */
+  idBloqOfic?: string
 }

@@ -5,8 +5,8 @@ import {
   formatCnpj,
   formatCep,
   formatTelefone,
-  unformat,
   isCnpj,
+  normalizeCnpj,
   isValidCpf,
   isValidCnpj,
 } from '../../src/utils/cpf-cnpj.js'
@@ -53,8 +53,8 @@ describe('formatCnpj', () => {
     expect(formatCnpj('12.345.678/0001-95')).toBe('12.345.678/0001-95')
   })
 
-  test('CNPJ do Banco do Brasil', () => {
-    expect(formatCnpj('00000000000191')).toBe('00.000.000/0001-91')
+  test('CNPJ numérico', () => {
+    expect(formatCnpj('11222333000181')).toBe('11.222.333/0001-81')
   })
 })
 
@@ -82,12 +82,6 @@ describe('formatTelefone', () => {
   })
 })
 
-describe('unformat', () => {
-  test('remove formatação de CNPJ', () => {
-    expect(unformat('12.345.678/0001-95')).toBe('12345678000195')
-  })
-})
-
 describe('isCnpj', () => {
   test('retorna true para CNPJ (14 dígitos)', () => {
     expect(isCnpj('12.345.678/0001-95')).toBe(true)
@@ -100,14 +94,14 @@ describe('isCnpj', () => {
 
 describe('isValidCpf / isValidCnpj — dígitos verificadores', () => {
   test('aceita CPF e CNPJ válidos, com ou sem formatação', () => {
-    expect(isValidCpf('13789037737')).toBe(true)
+    expect(isValidCpf('12345678909')).toBe(true)
     expect(isValidCpf('137.890.377-37')).toBe(true)
     expect(isValidCnpj('12345678000195')).toBe(true)
     expect(isValidCnpj('12.345.678/0001-95')).toBe(true)
   })
 
   test('rejeita dígito verificador errado', () => {
-    expect(isValidCpf('13789037738')).toBe(false)
+    expect(isValidCpf('12345678900')).toBe(false)
     expect(isValidCnpj('12345678000199')).toBe(false)
   })
 
@@ -134,5 +128,16 @@ describe('isValidCpf / isValidCnpj — dígitos verificadores', () => {
       expect(isValidCpf(generateCpf())).toBe(true)
       expect(isValidCnpj(generateCnpj())).toBe(true)
     }
+  })
+})
+
+describe('CNPJ alfanumérico: máscara não pode apagar letras', () => {
+  test('normalizeCnpj remove a máscara, mantém letras e usa maiúsculas', () => {
+    expect(normalizeCnpj('12.abc.345/01DE-35')).toBe('12ABC34501DE35')
+  })
+
+  test('formatCnpj e isCnpj aceitam letras', () => {
+    expect(formatCnpj('12ABC34501DE35')).toBe('12.ABC.345/01DE-35')
+    expect(isCnpj('12ABC34501DE35')).toBe(true)
   })
 })

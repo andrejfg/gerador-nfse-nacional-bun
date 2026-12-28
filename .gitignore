@@ -9,3 +9,4 @@ examples/.env
 bun.lockb
 certificados/
 debug/
+*.local.md
